@@ -1,0 +1,189 @@
+//! Section 02: Text inputs, checkboxes, switches, range sliders, and selects.
+
+use gpui_kit::{
+    App, AppContext as _, Entity, IntoElement, ParentElement, Styled, Window,
+    component::{
+        checkbox::Checkbox,
+        h_flex,
+        input::{Input, InputState},
+        select::{Select, SelectState},
+        slider::{Slider, SliderState},
+        switch::Switch,
+        v_flex,
+    },
+    div, px,
+};
+
+use crate::theme::WiwitoolTheme;
+
+use super::{ShowcaseState, section_card};
+
+/// Interactive state for Section 02 controls.
+pub struct InputsState {
+    pub title_input: Entity<InputState>,
+    pub namespace_input: Entity<InputState>,
+    pub checkbox_normal: bool,
+    pub checkbox_small: bool,
+    pub switch_frames: bool,
+    pub switch_glow: bool,
+    pub slider_state: Entity<SliderState>,
+    pub ratio_select: Entity<SelectState<Vec<&'static str>>>,
+}
+
+impl InputsState {
+    /// Initializes GPUI entity states for inputs, slider, and select.
+    pub fn new(window: &mut Window, cx: &mut App) -> Self {
+        let title_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Painting title (e.g. R2 - beach)")
+        });
+        let namespace_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("pack_namespace")
+        });
+        let slider_state = cx.new(|_| {
+            SliderState::new().min(0.0).max(100.0).default_value(64.0)
+        });
+        let ratios = vec!["1x1", "1x2", "2x1", "2x2", "3x2", "4x3", "4x4"];
+        let ratio_select = cx.new(|cx| {
+            SelectState::new(ratios, Some(Default::default()), window, cx)
+        });
+
+        Self {
+            title_input,
+            namespace_input,
+            checkbox_normal: true,
+            checkbox_small: false,
+            switch_frames: true,
+            switch_glow: false,
+            slider_state,
+            ratio_select,
+        }
+    }
+}
+
+/// Renders Section 02 (Wiwinput, Checkbox, Switch, Range Slider & Select).
+pub fn render(
+    theme: &WiwitoolTheme,
+    state_entity: &Entity<ShowcaseState>,
+    cx: &App,
+) -> impl IntoElement {
+    let inputs = &state_entity.read(cx).inputs;
+
+    section_card(
+        theme,
+        "02 · Wiwinput, Checkbox, Switch, Slider & Select",
+        "Text inputs, Wiwicheckbox, toggle switches, #646CFF range slider, \
+         and RatioSelect",
+        v_flex()
+            .gap_5()
+            .child(render_text_row(theme, inputs))
+            .child(render_toggles_row(state_entity, inputs))
+            .child(
+                v_flex()
+                    .w(px(320.0))
+                    .gap_2()
+                    .child(field_label(theme, "FRAME THICKNESS / RANGE SLIDER"))
+                    .child(Slider::new(&inputs.slider_state)),
+            ),
+    )
+}
+
+fn render_text_row(
+    theme: &WiwitoolTheme,
+    inputs: &InputsState,
+) -> impl IntoElement {
+    h_flex()
+        .gap_4()
+        .items_start()
+        .child(
+            v_flex()
+                .w(px(260.0))
+                .gap_1p5()
+                .child(field_label(theme, "PAINTING TITLE"))
+                .child(Input::new(&inputs.title_input)),
+        )
+        .child(
+            v_flex()
+                .w(px(220.0))
+                .gap_1p5()
+                .child(field_label(theme, "NAMESPACE"))
+                .child(Input::new(&inputs.namespace_input)),
+        )
+        .child(
+            v_flex()
+                .w(px(160.0))
+                .gap_1p5()
+                .child(field_label(theme, "ASPECT RATIO"))
+                .child(Select::new(&inputs.ratio_select)),
+        )
+}
+
+fn render_toggles_row(
+    state_entity: &Entity<ShowcaseState>,
+    inputs: &InputsState,
+) -> impl IntoElement {
+    let e1 = state_entity.clone();
+    let e2 = state_entity.clone();
+    let e3 = state_entity.clone();
+    let e4 = state_entity.clone();
+
+    h_flex()
+        .gap_6()
+        .items_center()
+        .child(
+            Checkbox::new("cb-normal")
+                .checked(inputs.checkbox_normal)
+                .label("Borderless art")
+                .on_click(move |checked, _, cx| {
+                    let val = *checked;
+                    e1.update(cx, |s, cx| {
+                        s.inputs.checkbox_normal = val;
+                        cx.notify();
+                    });
+                }),
+        )
+        .child(
+            Checkbox::new("cb-small")
+                .checked(inputs.checkbox_small)
+                .label("Stonecutter recipe")
+                .on_click(move |checked, _, cx| {
+                    let val = *checked;
+                    e2.update(cx, |s, cx| {
+                        s.inputs.checkbox_small = val;
+                        cx.notify();
+                    });
+                }),
+        )
+        .child(
+            Switch::new("sw-frames")
+                .checked(inputs.switch_frames)
+                .label("Procedural frames")
+                .on_click(move |checked, _, cx| {
+                    let val = *checked;
+                    e3.update(cx, |s, cx| {
+                        s.inputs.switch_frames = val;
+                        cx.notify();
+                    });
+                }),
+        )
+        .child(
+            Switch::new("sw-glow")
+                .checked(inputs.switch_glow)
+                .label("Glowing item frame")
+                .on_click(move |checked, _, cx| {
+                    let val = *checked;
+                    e4.update(cx, |s, cx| {
+                        s.inputs.switch_glow = val;
+                        cx.notify();
+                    });
+                }),
+        )
+}
+
+fn field_label(theme: &WiwitoolTheme, text: &'static str) -> impl IntoElement {
+    div()
+        .text_xs()
+        .font_weight(gpui_kit::FontWeight::MEDIUM)
+        .text_color(theme.text_secondary)
+        .child(text)
+}
