@@ -2,6 +2,7 @@
 
 pub mod colour;
 pub mod error;
+pub mod history;
 pub mod image;
 pub mod log;
 pub mod pack;
@@ -9,6 +10,7 @@ pub mod workspace;
 
 pub use colour::{Hsv, Rgba};
 pub use error::EngineError;
+pub use history::History;
 pub use image::Image;
 pub use log::{LogEntry, LogLevel, LogSink, LogSinkExt, RingLog};
 pub use pack::{MinecraftId, Pack, PackContext, PackWriter};
