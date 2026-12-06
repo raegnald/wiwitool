@@ -1,7 +1,8 @@
 //! Section 02: Wiwinput, Checkbox, Switch, Slider, and Select.
 
 use gpui_kit::{
-    App, AppContext as _, Entity, IntoElement, ParentElement, Styled, Window,
+    App, AppContext as _, Entity, InteractiveElement, IntoElement,
+    ParentElement, StatefulInteractiveElement as _, Styled, Window,
     component::{
         checkbox::Checkbox,
         h_flex,
@@ -107,7 +108,7 @@ pub fn render(
                             .child(Select::new(&inputs.ratio_select)),
                     ),
             )
-            .child(render_toggles_row(state_entity, inputs))
+            .child(render_toggles_row(theme, state_entity, inputs))
             .child(
                 v_flex()
                     .w(px(320.0))
@@ -125,6 +126,7 @@ pub fn render(
 }
 
 fn render_toggles_row(
+    theme: &WiwitoolTheme,
     state_entity: &Entity<ShowcaseState>,
     inputs: &InputsState,
 ) -> impl IntoElement {
@@ -136,30 +138,30 @@ fn render_toggles_row(
     h_flex()
         .gap_6()
         .items_center()
-        .child(
-            Checkbox::new("cb-normal")
-                .checked(inputs.checkbox_normal)
-                .label("Borderless art")
-                .on_click(move |checked, _, cx| {
-                    let val = *checked;
-                    e1.update(cx, |s, cx| {
-                        s.inputs.checkbox_normal = val;
-                        cx.notify();
-                    });
-                }),
-        )
-        .child(
-            Checkbox::new("cb-small")
-                .checked(inputs.checkbox_small)
-                .label("Stonecutter recipe")
-                .on_click(move |checked, _, cx| {
-                    let val = *checked;
-                    e2.update(cx, |s, cx| {
-                        s.inputs.checkbox_small = val;
-                        cx.notify();
-                    });
-                }),
-        )
+        .child(aligned_checkbox(
+            theme,
+            "cb-normal",
+            "Borderless art",
+            inputs.checkbox_normal,
+            move |val, cx| {
+                e1.update(cx, |s, cx| {
+                    s.inputs.checkbox_normal = val;
+                    cx.notify();
+                });
+            },
+        ))
+        .child(aligned_checkbox(
+            theme,
+            "cb-small",
+            "Stonecutter recipe",
+            inputs.checkbox_small,
+            move |val, cx| {
+                e2.update(cx, |s, cx| {
+                    s.inputs.checkbox_small = val;
+                    cx.notify();
+                });
+            },
+        ))
         .child(
             Switch::new("sw-frames")
                 .checked(inputs.switch_frames)
@@ -183,5 +185,36 @@ fn render_toggles_row(
                         cx.notify();
                     });
                 }),
+        )
+}
+
+fn aligned_checkbox(
+    theme: &WiwitoolTheme,
+    id: &'static str,
+    label: &'static str,
+    checked: bool,
+    on_toggle: impl Fn(bool, &mut App) + Clone + 'static,
+) -> impl IntoElement {
+    let cb_toggle = on_toggle.clone();
+    let lbl_toggle = on_toggle;
+
+    h_flex()
+        .gap_2()
+        .items_center()
+        .child(Checkbox::new(id).checked(checked).on_click(
+            move |val, _, cx| {
+                cb_toggle(*val, cx);
+            },
+        ))
+        .child(
+            div()
+                .id((id, 0u32))
+                .cursor_pointer()
+                .text_sm()
+                .text_color(theme.text_primary)
+                .on_click(move |_, _, cx| {
+                    lbl_toggle(!checked, cx);
+                })
+                .child(label),
         )
 }
