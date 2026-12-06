@@ -1,12 +1,25 @@
 //! Authoritative engine owning workspace state, undo/redo history, and logs.
 
+use std::io::{Cursor, Read, Seek, Write};
+
+use serde_json::json;
+
 use crate::audio::{AudioChannels, OggEncoder, PcmAudio};
 use crate::error::EngineError;
 use crate::history::History;
 use crate::image::Image;
-use crate::log::RingLog;
-use crate::paintings::{CropRect, FrameGenerator, PaintingRatio};
+use crate::item_frames::InvisibleItemFramesPack;
+use crate::log::{LogSink, LogSinkExt, RingLog};
+use crate::music_discs::MusicDiscsPack;
+use crate::pack::{Pack, PackContext, PackWriter};
+use crate::paintings::{
+    CropRect, FrameGenerator, PaintingRatio, PaintingsPack,
+};
+use crate::save::{load_wiwi, save_wiwi};
 use crate::workspace::{DiscId, PaintingId, Workspace};
+
+const DATAPACK_MIN_FORMAT: f64 = 88.0;
+const RESPACK_MIN_FORMAT: f64 = 73.0;
 
 pub struct Engine {
     workspace: Workspace,
@@ -57,6 +70,44 @@ impl Engine {
 
     pub fn logs_mut(&mut self) -> &mut RingLog {
         &mut self.logs
+    }
+
+    pub fn save_project<W: Write + Seek>(
+        &self,
+        writer: W,
+    ) -> Result<W, EngineError> {
+        save_wiwi(&self.workspace, writer)
+    }
+
+    pub fn load_project<R: Read + Seek>(
+        &mut self,
+        reader: R,
+    ) -> Result<(), EngineError> {
+        let loaded = load_wiwi(reader)?;
+
+        self.workspace = loaded;
+        self.history.clear();
+        self.logs.info("save", "Loaded project from .wiwi archive");
+        Ok(())
+    }
+
+    pub fn export_pack<W: Write + Seek>(
+        &mut self,
+        writer: W,
+        encoder: &dyn OggEncoder,
+        log: &mut dyn LogSink,
+    ) -> Result<W, EngineError> {
+        self.workspace.increment_export_count();
+        export_workspace(&self.workspace, writer, encoder, log)
+    }
+
+    pub fn export_pack_logged<W: Write + Seek>(
+        &mut self,
+        writer: W,
+        encoder: &dyn OggEncoder,
+    ) -> Result<W, EngineError> {
+        self.workspace.increment_export_count();
+        export_workspace(&self.workspace, writer, encoder, &mut self.logs)
     }
 
     pub fn undo(&mut self) -> bool {
@@ -690,6 +741,121 @@ impl BatchTx<'_> {
     }
 }
 
+fn export_workspace<W: Write + Seek>(
+    ws: &Workspace,
+    writer: W,
+    encoder: &dyn OggEncoder,
+    log: &mut dyn LogSink,
+) -> Result<W, EngineError> {
+    log.info("export", format!("Exporting workspace '{}'", ws.name()));
+
+    let paintings_pack =
+        PaintingsPack::new(ws.effective_paintings_namespace(), ws.paintings());
+    let discs_pack = MusicDiscsPack::new(
+        ws.effective_music_discs_namespace(),
+        ws.music_discs(),
+        encoder,
+    );
+    let iif_pack = InvisibleItemFramesPack::new(
+        ws.effective_iif_namespace(),
+        ws.invisible_item_frames(),
+    );
+
+    let datapack = build_inner_zip(
+        ws,
+        DATAPACK_MIN_FORMAT,
+        "Wiwitool generated datapack",
+        log,
+        |ctx| {
+            run_enabled_data(&paintings_pack, ctx)?;
+            run_enabled_data(&discs_pack, ctx)?;
+            run_enabled_data(&iif_pack, ctx)
+        },
+    )?;
+
+    let respack = build_inner_zip(
+        ws,
+        RESPACK_MIN_FORMAT,
+        "Wiwitool generated resource pack",
+        log,
+        |ctx| {
+            run_enabled_resource(&paintings_pack, ctx)?;
+            run_enabled_resource(&discs_pack, ctx)?;
+            run_enabled_resource(&iif_pack, ctx)
+        },
+    )?;
+
+    let wiwi_bytes = save_wiwi(ws, Cursor::new(Vec::new()))?.into_inner();
+
+    let mut outer = PackWriter::new(writer);
+    outer.write_stored("datapack.zip", &datapack)?;
+    outer.write_stored("respack.zip", &respack)?;
+    outer.write_stored("project.wiwi", &wiwi_bytes)?;
+
+    log.info("export", "Export completed");
+    outer.finish()
+}
+
+fn build_inner_zip<F>(
+    ws: &Workspace,
+    min_format: f64,
+    description: &str,
+    log: &mut dyn LogSink,
+    write_packs: F,
+) -> Result<Vec<u8>, EngineError>
+where
+    F: FnOnce(&mut PackContext<'_, Cursor<Vec<u8>>>) -> Result<(), EngineError>,
+{
+    let mut writer = PackWriter::new(Cursor::new(Vec::new()));
+
+    writer.write_json(
+        "pack.mcmeta",
+        &json!({
+            "pack": {
+                "description": description,
+                "min_format": min_format,
+            }
+        }),
+    )?;
+
+    if let Some(icon) = ws.icon() {
+        let png = icon.encode_png()?;
+        writer.write_stored("pack.png", &png)?;
+    }
+
+    {
+        let mut ctx = PackContext {
+            writer: &mut writer,
+            log,
+        };
+        write_packs(&mut ctx)?;
+    }
+
+    Ok(writer.finish()?.into_inner())
+}
+
+fn run_enabled_data<P: Pack, W: Write + Seek>(
+    pack: &P,
+    ctx: &mut PackContext<'_, W>,
+) -> Result<(), EngineError> {
+    if pack.is_enabled() {
+        pack.write_data(ctx)?;
+    }
+
+    Ok(())
+}
+
+fn run_enabled_resource<P: Pack, W: Write + Seek>(
+    pack: &P,
+    ctx: &mut PackContext<'_, W>,
+) -> Result<(), EngineError> {
+    if pack.is_enabled() {
+        pack.write_resource(ctx)?;
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
@@ -831,5 +997,52 @@ mod tests {
             engine.workspace().music_disc(d0).unwrap().comparator_output,
             15
         );
+    }
+
+    #[test]
+    fn export_pack_logged_produces_valid_bundle_and_reimportable_wiwi() {
+        use zip::ZipArchive;
+
+        struct FakeEncoder;
+        impl OggEncoder for FakeEncoder {
+            fn encode(
+                &self,
+                _pcm: &PcmAudio,
+                _channels: AudioChannels,
+            ) -> Result<Vec<u8>, EngineError> {
+                Ok(vec![0x4f, 0x67, 0x67, 0x53])
+            }
+        }
+
+        let mut engine = Engine::new("Demo");
+        engine
+            .set_workspace_icon(Image::new(32, 32).unwrap())
+            .unwrap();
+        engine.add_painting(Image::new(32, 32).unwrap());
+
+        let disc = engine.add_music_disc();
+        let pcm = PcmAudio::new(vec![0.1; 441], None, 44100).unwrap();
+        engine.set_disc_pcm_audio(disc, &pcm, &FakeEncoder).unwrap();
+        engine.set_invisible_item_frames(true);
+
+        let bundle = engine
+            .export_pack_logged(Cursor::new(Vec::new()), &FakeEncoder)
+            .unwrap()
+            .into_inner();
+
+        let mut outer = ZipArchive::new(Cursor::new(bundle)).unwrap();
+        assert!(outer.by_name("datapack.zip").is_ok());
+        assert!(outer.by_name("respack.zip").is_ok());
+
+        let mut wiwi_bytes = Vec::new();
+        outer
+            .by_name("project.wiwi")
+            .unwrap()
+            .read_to_end(&mut wiwi_bytes)
+            .unwrap();
+
+        let reloaded = load_wiwi(Cursor::new(wiwi_bytes)).unwrap();
+        assert_eq!(reloaded.export_count(), 1);
+        assert!(engine.logs().by_topic("export").count() > 0);
     }
 }

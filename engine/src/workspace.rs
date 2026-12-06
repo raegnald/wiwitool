@@ -94,6 +94,34 @@ impl Workspace {
         self.iif_namespace.as_deref()
     }
 
+    pub fn effective_paintings_namespace(&self) -> String {
+        effective_ns(
+            self.paintings_namespace.as_deref(),
+            &self.name,
+            "paintings",
+        )
+    }
+
+    pub fn effective_music_discs_namespace(&self) -> String {
+        effective_ns(
+            self.music_discs_namespace.as_deref(),
+            &self.name,
+            "music_discs",
+        )
+    }
+
+    pub fn effective_iif_namespace(&self) -> String {
+        effective_ns(
+            self.iif_namespace.as_deref(),
+            &self.name,
+            "invisible_item_frame",
+        )
+    }
+
+    pub(crate) fn increment_export_count(&mut self) {
+        self.export_count += 1;
+    }
+
     pub fn paintings(&self) -> &[Painting] {
         &self.paintings
     }
@@ -544,6 +572,18 @@ pub(crate) struct WorkspaceParts {
     pub music_discs_namespace: Option<String>,
     pub invisible_item_frames: bool,
     pub iif_namespace: Option<String>,
+}
+
+fn effective_ns(
+    override_ns: Option<&str>,
+    workspace_name: &str,
+    suffix: &str,
+) -> String {
+    if let Some(ns) = override_ns {
+        return ns.to_owned();
+    }
+
+    format!("{workspace_name}_{suffix}")
 }
 
 fn sanitize_optional_namespace(
