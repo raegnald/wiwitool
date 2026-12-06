@@ -1,12 +1,14 @@
 //! Wiwitool button presets wrapping `gpui_kit::component::button::Button`.
 
 use gpui_kit::{
-    App, ClickEvent, ElementId, IntoElement, RenderOnce, SharedString, Window,
+    App, ClickEvent, ElementId, IntoElement, RenderOnce, SharedString, Styled,
+    Window,
     assets::IconName,
     component::{
         Disableable as _, Sizable as _, Size,
         button::{Button, ButtonCustomVariant, ButtonVariants as _},
     },
+    px,
 };
 
 use crate::theme::WiwitoolTheme;
@@ -93,9 +95,18 @@ impl WiwitoolButton {
 impl RenderOnce for WiwitoolButton {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.global::<WiwitoolTheme>();
+        let is_icon_only = self.label.is_none() && self.icon.is_some();
         let mut btn = Button::new(self.id)
             .with_size(self.size)
             .disabled(self.disabled);
+
+        if self.size == Size::Large {
+            btn = if is_icon_only {
+                btn.size(px(44.0))
+            } else {
+                btn.h(px(42.0)).px(px(18.0)).text_sm()
+            };
+        }
 
         if let Some(label) = self.label {
             btn = btn.label(label);
