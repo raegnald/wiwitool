@@ -2,7 +2,8 @@
 
 use gpui_kit::{
     Anchor, App, Global, Hsla, Pixels, Window,
-    component::{Theme, ThemeMode},
+    base::Edges,
+    component::{Theme, ThemeMode, ThemeToken},
     px, rgb,
 };
 
@@ -107,7 +108,7 @@ impl WiwitoolTheme {
             text_primary: hex(0x213547),
             text_secondary: hex(0x666666),
             text_muted: hex(0x888888),
-            danger_solid: hex(0xE21F1F),
+            danger_solid: hex(0xB91C1C),
             danger_bg: hex(0xFCEDED),
             danger_text: hex(0x662525),
             warning_solid: hex(0xFF9800),
@@ -138,7 +139,7 @@ impl WiwitoolTheme {
             text_primary: hex(0xEEEEEE),
             text_secondary: hex(0xAAAAAA),
             text_muted: hex(0x888888),
-            danger_solid: hex(0xE21F1F),
+            danger_solid: hex(0xB91C1C),
             danger_bg: hex(0x3D1F1F),
             danger_text: hex(0xFCA5A5),
             warning_solid: hex(0xFF9800),
@@ -184,8 +185,12 @@ fn sync_kit_colors(kit: &mut Theme, wwt: &WiwitoolTheme) {
     kit.colors.button_secondary_hover = wwt.surface_subtle;
     kit.colors.button_secondary_foreground = wwt.text_primary;
     kit.colors.danger = wwt.danger_solid;
+    kit.colors.danger_hover = hex(0x991B1B);
+    kit.colors.danger_active = hex(0x7F1D1D);
     kit.colors.danger_foreground = hex(0xFFFFFF);
     kit.colors.button_danger = wwt.danger_solid;
+    kit.colors.button_danger_hover = hex(0x991B1B);
+    kit.colors.button_danger_active = hex(0x7F1D1D);
     kit.colors.button_danger_foreground = hex(0xFFFFFF);
     kit.colors.info = wwt.accent_primary;
     kit.colors.info_foreground = hex(0xFFFFFF);
@@ -209,12 +214,29 @@ fn sync_kit_colors(kit: &mut Theme, wwt: &WiwitoolTheme) {
     kit.colors.switch = wwt.accent_primary;
     kit.colors.popover = wwt.main_bg;
     kit.colors.popover_foreground = wwt.text_primary;
+
+    kit.tokens.primary = ThemeToken::from(wwt.accent_primary);
+    kit.tokens.button_primary = ThemeToken::from(wwt.accent_primary);
+    kit.tokens.button_primary_hover = ThemeToken::from(wwt.accent_hover);
+    kit.tokens.button_primary_active = ThemeToken::from(wwt.accent_deep);
+    kit.tokens.button_primary_foreground = ThemeToken::from(hex(0xFFFFFF));
+    kit.tokens.danger = ThemeToken::from(wwt.danger_solid);
+    kit.tokens.button_danger = ThemeToken::from(wwt.danger_solid);
+    kit.tokens.button_danger_hover = ThemeToken::from(hex(0x991B1B));
+    kit.tokens.button_danger_active = ThemeToken::from(hex(0x7F1D1D));
+    kit.tokens.button_danger_foreground = ThemeToken::from(hex(0xFFFFFF));
 }
 
 fn sync_kit_layout(kit: &mut Theme) {
     kit.radius = px(8.0);
     kit.radius_lg = px(12.0);
     kit.notification.placement = Anchor::BottomRight;
+    kit.notification.margins = Edges {
+        top: px(16.0),
+        right: px(28.0),
+        bottom: px(28.0),
+        left: px(16.0),
+    };
 }
 
 /// Converts a 24-bit RGB hex literal (`0xRRGGBB`) into `Hsla`.
