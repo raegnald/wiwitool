@@ -1,11 +1,11 @@
-//! Section 02: Text inputs, checkboxes, switches, range sliders, and selects.
+//! Section 02: Wiwinput, Checkbox, Switch, Slider, and Select.
 
 use gpui_kit::{
     App, AppContext as _, Entity, IntoElement, ParentElement, Styled, Window,
     component::{
         checkbox::Checkbox,
         h_flex,
-        input::{Input, InputState},
+        input::InputState,
         select::{Select, SelectState},
         slider::{Slider, SliderState},
         switch::Switch,
@@ -14,9 +14,12 @@ use gpui_kit::{
     div, px,
 };
 
-use crate::theme::WiwitoolTheme;
+use crate::{
+    components::{section_card::SectionCard, text_input::Wiwinput},
+    theme::WiwitoolTheme,
+};
 
-use super::{ShowcaseState, section_card};
+use super::ShowcaseState;
 
 /// Interactive state for Section 02 controls.
 pub struct InputsState {
@@ -69,53 +72,56 @@ pub fn render(
 ) -> impl IntoElement {
     let inputs = &state_entity.read(cx).inputs;
 
-    section_card(
-        theme,
+    SectionCard::new(
         "02 · Wiwinput, Checkbox, Switch, Slider & Select",
-        "Text inputs, Wiwicheckbox, toggle switches, #646CFF range slider, \
-         and RatioSelect",
+        "Wiwinput fields paired with globally themed gpui-kit Checkbox, \
+         Switch, Slider, and Select",
+    )
+    .child(
         v_flex()
             .gap_5()
-            .child(render_text_row(theme, inputs))
+            .child(
+                h_flex()
+                    .gap_4()
+                    .items_start()
+                    .child(
+                        Wiwinput::new("PAINTING TITLE", &inputs.title_input)
+                            .width(px(260.0)),
+                    )
+                    .child(
+                        Wiwinput::new("NAMESPACE", &inputs.namespace_input)
+                            .width(px(220.0))
+                            .error(Some("Only lowercase letters and '_'")),
+                    )
+                    .child(
+                        v_flex()
+                            .w(px(160.0))
+                            .gap(px(5.0))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                    .text_color(theme.text_secondary)
+                                    .child("ASPECT RATIO"),
+                            )
+                            .child(Select::new(&inputs.ratio_select)),
+                    ),
+            )
             .child(render_toggles_row(state_entity, inputs))
             .child(
                 v_flex()
                     .w(px(320.0))
                     .gap_2()
-                    .child(field_label(theme, "FRAME THICKNESS / RANGE SLIDER"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(gpui_kit::FontWeight::MEDIUM)
+                            .text_color(theme.text_secondary)
+                            .child("FRAME THICKNESS / GPUI-KIT SLIDER"),
+                    )
                     .child(Slider::new(&inputs.slider_state)),
             ),
     )
-}
-
-fn render_text_row(
-    theme: &WiwitoolTheme,
-    inputs: &InputsState,
-) -> impl IntoElement {
-    h_flex()
-        .gap_4()
-        .items_start()
-        .child(
-            v_flex()
-                .w(px(260.0))
-                .gap_1p5()
-                .child(field_label(theme, "PAINTING TITLE"))
-                .child(Input::new(&inputs.title_input)),
-        )
-        .child(
-            v_flex()
-                .w(px(220.0))
-                .gap_1p5()
-                .child(field_label(theme, "NAMESPACE"))
-                .child(Input::new(&inputs.namespace_input)),
-        )
-        .child(
-            v_flex()
-                .w(px(160.0))
-                .gap_1p5()
-                .child(field_label(theme, "ASPECT RATIO"))
-                .child(Select::new(&inputs.ratio_select)),
-        )
 }
 
 fn render_toggles_row(
@@ -178,12 +184,4 @@ fn render_toggles_row(
                     });
                 }),
         )
-}
-
-fn field_label(theme: &WiwitoolTheme, text: &'static str) -> impl IntoElement {
-    div()
-        .text_xs()
-        .font_weight(gpui_kit::FontWeight::MEDIUM)
-        .text_color(theme.text_secondary)
-        .child(text)
 }

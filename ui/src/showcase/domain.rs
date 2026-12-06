@@ -3,28 +3,27 @@
 use std::sync::Arc;
 
 use gpui_kit::{
-    App, AppContext as _, Entity, Image, ImageFormat, InteractiveElement,
-    IntoElement, ParentElement, StatefulInteractiveElement as _, Styled,
-    Subscription,
+    App, AppContext as _, Entity, Image, ImageFormat, IntoElement,
+    ParentElement, Styled, Subscription,
     assets::IconName,
-    component::{
-        Disableable as _, Sizable as _,
-        button::{Button, ButtonVariants as _},
-        h_flex, v_flex,
-    },
+    component::{Size, h_flex, v_flex},
     div, img, px, rgb,
 };
 use wiwitool_engine::Image as EngineImage;
 
 use crate::{
     components::{
+        button::{WiwitoolButton, WiwitoolButtonVariant},
+        disjoint_selector::DisjointSelector,
         image_ramp::{ImageRampConfig, ImageRampEvent, ImageRampState},
         range_slider::{RangeSliderConfig, RangeSliderEvent, RangeSliderState},
+        section_card::SectionCard,
+        waveform::WaveformView,
     },
     theme::WiwitoolTheme,
 };
 
-use super::{ShowcaseState, section_card};
+use super::ShowcaseState;
 
 const ALLIUM_JPG: &[u8] = include_bytes!("../../assets/Allium.JPG");
 
@@ -313,15 +312,15 @@ pub fn render(
     let selected_res = state.selected_resolution;
     let frame_seed = state.frame_seed;
 
-    section_card(
-        theme,
+    SectionCard::new(
         "05 · Wiwitool Domain Controls",
-        "DisjointValueSelector, Reactive ImageRamp & RangeSlider with live \
-         Allium.JPG preview (Cmd/Ctrl+Z Undo & Redo), Frame & Waveform",
+        "DisjointSelector, Reactive ImageRamp & RangeSlider with live \
+         Allium.JPG preview (Cmd/Ctrl+Z Undo & Redo), Frame & WaveformView",
+    )
+    .child(
         v_flex()
             .gap_5()
             .child(render_resolution_selector(
-                theme,
                 selected_res,
                 state_entity.clone(),
             ))
@@ -400,9 +399,9 @@ fn render_live_preview_card(
                     h_flex()
                         .gap_1()
                         .child(
-                            Button::new("preview-undo-btn")
-                                .secondary()
-                                .xsmall()
+                            WiwitoolButton::new("preview-undo-btn")
+                                .variant(WiwitoolButtonVariant::Secondary)
+                                .size(Size::XSmall)
                                 .disabled(!can_undo)
                                 .icon(IconName::Undo)
                                 .on_click(move |_, _, cx| {
@@ -413,9 +412,9 @@ fn render_live_preview_card(
                                 }),
                         )
                         .child(
-                            Button::new("preview-redo-btn")
-                                .secondary()
-                                .xsmall()
+                            WiwitoolButton::new("preview-redo-btn")
+                                .variant(WiwitoolButtonVariant::Secondary)
+                                .size(Size::XSmall)
                                 .disabled(!can_redo)
                                 .icon(IconName::Redo)
                                 .on_click(move |_, _, cx| {
@@ -442,62 +441,17 @@ fn render_live_preview_card(
 }
 
 fn render_resolution_selector(
-    theme: &WiwitoolTheme,
     selected: usize,
     state_entity: Entity<ShowcaseState>,
 ) -> impl IntoElement {
-    v_flex()
-        .gap_2()
-        .child(domain_label(theme, "RESOLUTION (DISJOINT VALUE SELECTOR)"))
-        .child(
-            h_flex()
-                .rounded_full()
-                .bg(theme.main_bg)
-                .border_1()
-                .border_color(theme.border_default)
-                .overflow_hidden()
-                .children(RESOLUTIONS.iter().enumerate().map(
-                    |(idx, label)| {
-                        let is_active = idx == selected;
-                        let entity = state_entity.clone();
-                        let bg = if is_active {
-                            theme.border_subtle
-                        } else {
-                            theme.main_bg
-                        };
-                        let fg = if is_active {
-                            theme.text_primary
-                        } else {
-                            theme.text_secondary
-                        };
-
-                        let mut cell = div()
-                            .id(("res-pill", idx))
-                            .px(px(14.0))
-                            .py(px(8.0))
-                            .bg(bg)
-                            .border_r_1()
-                            .border_color(theme.border_subtle)
-                            .cursor_pointer()
-                            .text_xs()
-                            .font_weight(gpui_kit::FontWeight::MEDIUM)
-                            .text_color(fg)
-                            .on_click(move |_, _, cx| {
-                                entity.update(cx, |s, cx| {
-                                    s.selected_resolution = idx;
-                                    cx.notify();
-                                });
-                            });
-                        if idx == 0 {
-                            cell = cell.rounded_l_full();
-                        }
-                        if idx + 1 == RESOLUTIONS.len() {
-                            cell = cell.rounded_r_full();
-                        }
-                        cell.child(*label)
-                    },
-                )),
-        )
+    DisjointSelector::new("resolution-selector", RESOLUTIONS, selected)
+        .label("RESOLUTION (DISJOINT VALUE SELECTOR)")
+        .on_select(move |idx, _, cx| {
+            state_entity.update(cx, |s, cx| {
+                s.selected_resolution = idx;
+                cx.notify();
+            });
+        })
 }
 
 fn render_frame_inspector(
@@ -523,9 +477,9 @@ fn render_frame_inspector(
                 .items_center()
                 .child(colour_swatch_pill(theme))
                 .child(
-                    Button::new("reroll-seed-btn")
-                        .secondary()
-                        .small()
+                    WiwitoolButton::new("reroll-seed-btn")
+                        .variant(WiwitoolButtonVariant::Secondary)
+                        .size(Size::Small)
                         .label(seed_label)
                         .on_click(move |_, _, cx| {
                             state_entity.update(cx, |s, cx| {
@@ -600,40 +554,26 @@ fn render_waveform_and_bulk(theme: &WiwitoolTheme) -> impl IntoElement {
                 .border_color(theme.border_subtle)
                 .items_center()
                 .justify_between()
-                .child(waveform_bars(theme))
+                .child(WaveformView::new(WAVEFORM_BARS, 4..=20))
                 .child(
                     h_flex()
                         .gap_2()
                         .items_center()
                         .child(
-                            Button::new("bulk-mono")
-                                .secondary()
-                                .small()
+                            WiwitoolButton::new("bulk-mono")
+                                .variant(WiwitoolButtonVariant::Secondary)
+                                .size(Size::Small)
                                 .label("Set All Mono"),
                         )
                         .child(
-                            Button::new("bulk-export")
-                                .primary()
-                                .small()
+                            WiwitoolButton::new("bulk-export")
+                                .variant(WiwitoolButtonVariant::Primary)
+                                .size(Size::Small)
                                 .icon(IconName::Download)
                                 .label("Export Pack"),
                         ),
                 ),
         )
-}
-
-fn waveform_bars(theme: &WiwitoolTheme) -> impl IntoElement {
-    h_flex().gap(px(4.0)).h(px(48.0)).items_center().children(
-        WAVEFORM_BARS.iter().enumerate().map(|(idx, h)| {
-            let active = (4..=20).contains(&idx);
-            let color = if active {
-                theme.accent_primary
-            } else {
-                theme.border_default
-            };
-            div().w(px(5.0)).h(px(*h)).rounded_full().bg(color)
-        }),
-    )
 }
 
 fn domain_label(theme: &WiwitoolTheme, text: &'static str) -> impl IntoElement {

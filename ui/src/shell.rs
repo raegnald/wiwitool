@@ -9,9 +9,8 @@ use gpui_kit::{
     assets::IconName,
     base::spring,
     component::{
-        ActiveTheme as _, Icon, Sizable as _, TitleBar,
+        ActiveTheme as _, Sizable as _, TitleBar,
         button::{Button, ButtonVariants as _},
-        collapsible::Collapsible,
         h_flex,
         scroll::ScrollableElement as _,
         v_flex,
@@ -21,7 +20,10 @@ use gpui_kit::{
     px,
 };
 
-use crate::theme::WiwitoolTheme;
+use crate::{
+    components::project_tree::{ProjectTree, TreeGroup, TreeLeaf},
+    theme::WiwitoolTheme,
+};
 
 const LOGO_PNG: &[u8] = include_bytes!("../assets/wiwi-icon-128.png");
 
@@ -232,7 +234,6 @@ where
                     on_select_section,
                 ))
                 .child(render_project_tree_preview(
-                    theme,
                     tree_expanded,
                     on_toggle_tree_group,
                 ))
@@ -373,109 +374,33 @@ const TREE_GROUPS: [(&str, &[(&str, bool)]); 4] = [
 ];
 
 fn render_project_tree_preview(
-    theme: &WiwitoolTheme,
     tree_expanded: [bool; 4],
-    on_toggle_group: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
+    on_toggle_group: impl Fn(usize, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
-    v_flex()
+    let groups = TREE_GROUPS
+        .iter()
+        .enumerate()
+        .map(|(idx, (name, items))| TreeGroup {
+            name: (*name).into(),
+            expanded: tree_expanded[idx],
+            items: items
+                .iter()
+                .map(|(label, selected)| TreeLeaf {
+                    label: (*label).into(),
+                    selected: *selected,
+                })
+                .collect(),
+        })
+        .collect();
+
+    div()
         .id("project-tree-scroll")
         .flex_1()
         .min_h_0()
         .w_full()
         .overflow_y_scrollbar()
         .px(px(14.0))
-        .gap(px(4.0))
-        .children(TREE_GROUPS.iter().enumerate().map(|(idx, (name, items))| {
-            let is_open = tree_expanded[idx];
-            let toggle = on_toggle_group.clone();
-            render_tree_group(theme, idx, name, items, is_open, toggle)
-        }))
-}
-
-fn render_tree_group(
-    theme: &WiwitoolTheme,
-    idx: usize,
-    name: &'static str,
-    items: &[(&'static str, bool)],
-    is_open: bool,
-    on_toggle: impl Fn(usize, &mut Window, &mut App) + 'static,
-) -> impl IntoElement {
-    let chevron = if is_open {
-        IconName::ChevronDown
-    } else {
-        IconName::ChevronRight
-    };
-    let text_color = if is_open {
-        theme.text_primary
-    } else {
-        theme.text_secondary
-    };
-
-    Collapsible::new()
-        .w_full()
-        .motion_id(("tree-group-motion", idx))
-        .open(is_open)
-        .child(
-            h_flex()
-                .id(("tree-group-toggle", idx))
-                .w_full()
-                .gap(px(8.0))
-                .px(px(6.0))
-                .py(px(5.0))
-                .rounded(theme.control_radius)
-                .cursor_pointer()
-                .items_center()
-                .on_click(move |_, window, cx| {
-                    on_toggle(idx, window, cx);
-                })
-                .child(
-                    Icon::new(chevron).small().text_color(theme.text_secondary),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .font_weight(gpui_kit::FontWeight::MEDIUM)
-                        .text_color(text_color)
-                        .child(name),
-                ),
-        )
-        .content(
-            v_flex().w_full().pl(px(20.0)).gap(px(3.0)).children(
-                items.iter().map(|(label, selected)| {
-                    tree_leaf(theme, label, *selected)
-                }),
-            ),
-        )
-}
-
-fn tree_leaf(
-    theme: &WiwitoolTheme,
-    label: &'static str,
-    selected: bool,
-) -> impl IntoElement {
-    let bg = if selected {
-        theme.accent_select
-    } else {
-        Hsla::transparent_black()
-    };
-
-    h_flex()
-        .w_full()
-        .gap(px(8.0))
-        .px(px(8.0))
-        .py(px(5.0))
-        .rounded(theme.control_radius)
-        .bg(bg)
-        .items_center()
-        .child(
-            div()
-                .size(px(20.0))
-                .rounded(px(4.0))
-                .bg(theme.accent_primary.opacity(0.2))
-                .border_1()
-                .border_color(theme.accent_primary.opacity(0.5)),
-        )
-        .child(div().text_xs().text_color(theme.text_primary).child(label))
+        .child(ProjectTree::new(groups).on_toggle(on_toggle_group))
 }
 
 fn render_mini_app_icon() -> impl IntoElement {

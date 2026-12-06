@@ -1,10 +1,10 @@
-//! Section 03: Pills, notification toasts, and dropdown menu preview.
+//! Section 03: Pills, Callouts/Toasts, and ActionMenu preview.
 
 use gpui_kit::{
     IntoElement, ParentElement, Styled,
     assets::IconName,
     component::{
-        Icon, Sizable as _, WindowExt as _,
+        Size, WindowExt as _,
         button::{Button, ButtonVariants as _},
         h_flex,
         notification::Notification,
@@ -13,17 +13,25 @@ use gpui_kit::{
     div, px,
 };
 
-use crate::theme::WiwitoolTheme;
+use crate::{
+    components::{
+        action_menu::ActionMenu,
+        button::{WiwitoolButton, WiwitoolButtonVariant},
+        callout::{Callout, CalloutKind},
+        pill::{Pill, PillVariant},
+        section_card::SectionCard,
+    },
+    theme::WiwitoolTheme,
+};
 
-use super::section_card;
-
-/// Renders Section 03 (Pills, Toasts & Dropdown Menu).
+/// Renders Section 03 (Pills, Toasts & ActionMenu).
 pub fn render(theme: &WiwitoolTheme) -> impl IntoElement {
-    section_card(
-        theme,
-        "03 · Pills, Toasts & Dropdown Menu",
-        "Ratio/format badges (.pill), notification toasts (Info / Warning / Error), \
-         and ButtonListOptions dropdown menu",
+    SectionCard::new(
+        "03 · Pills, Toasts & Action Menu",
+        "Ratio/format badges (Pill), globally themed Notification toasts, \
+         Callout banners, and ActionMenu",
+    )
+    .child(
         v_flex()
             .gap_5()
             .child(render_pills_row(theme))
@@ -32,8 +40,8 @@ pub fn render(theme: &WiwitoolTheme) -> impl IntoElement {
                 h_flex()
                     .gap_6()
                     .items_start()
-                    .child(render_static_toasts(theme))
-                    .child(render_dropdown_preview(theme)),
+                    .child(render_static_callouts(theme))
+                    .child(render_menu_preview(theme)),
             ),
     )
 }
@@ -46,27 +54,32 @@ fn render_pills_row(theme: &WiwitoolTheme) -> impl IntoElement {
             h_flex()
                 .gap_2()
                 .flex_wrap()
-                .child(pill(theme, "1x1", PillKind::Active))
-                .child(pill(theme, "2x2", PillKind::Inactive))
-                .child(pill(theme, "4x3", PillKind::Inactive))
-                .child(pill(theme, "PNG", PillKind::Light))
-                .child(pill(theme, "JPEG", PillKind::Light))
-                .child(pill(theme, "MP3", PillKind::Dark))
-                .child(pill(theme, "FLAC", PillKind::Dark)),
+                .child(Pill::new("1x1").variant(PillVariant::Active))
+                .child(Pill::new("2x2").variant(PillVariant::Inactive))
+                .child(Pill::new("4x3").variant(PillVariant::Inactive))
+                .child(Pill::new("PNG").variant(PillVariant::Light))
+                .child(Pill::new("JPEG").variant(PillVariant::Light))
+                .child(Pill::new("MP3").variant(PillVariant::Dark))
+                .child(Pill::new("FLAC").variant(PillVariant::Dark)),
         )
 }
 
 fn render_toast_triggers(theme: &WiwitoolTheme) -> impl IntoElement {
+    use gpui_kit::component::Sizable as _;
+
     v_flex()
         .gap_2()
-        .child(sub_label(theme, "TOAST TRIGGERS (LIVE NOTIFICATIONS)"))
+        .child(sub_label(
+            theme,
+            "TOAST TRIGGERS (BOTTOM-RIGHT NOTIFICATIONS)",
+        ))
         .child(
             h_flex()
                 .gap_3()
                 .child(
-                    Button::new("toast-info-btn")
-                        .secondary()
-                        .small()
+                    WiwitoolButton::new("toast-info-btn")
+                        .variant(WiwitoolButtonVariant::Secondary)
+                        .size(Size::Small)
                         .label("Push Info Toast")
                         .on_click(|_, window, cx| {
                             window.push_notification(
@@ -90,9 +103,9 @@ fn render_toast_triggers(theme: &WiwitoolTheme) -> impl IntoElement {
                         }),
                 )
                 .child(
-                    Button::new("toast-err-btn")
-                        .danger()
-                        .small()
+                    WiwitoolButton::new("toast-err-btn")
+                        .variant(WiwitoolButtonVariant::Destructive)
+                        .size(Size::Small)
                         .label("Push Error Toast")
                         .on_click(|_, window, cx| {
                             window.push_notification(
@@ -104,157 +117,36 @@ fn render_toast_triggers(theme: &WiwitoolTheme) -> impl IntoElement {
         )
 }
 
-#[derive(Clone, Copy)]
-enum PillKind {
-    Active,
-    Inactive,
-    Light,
-    Dark,
-}
-
-fn pill(
-    theme: &WiwitoolTheme,
-    text: &'static str,
-    kind: PillKind,
-) -> impl IntoElement {
-    let (bg, border, fg) = match kind {
-        PillKind::Active => {
-            (theme.accent_select, theme.accent_primary, theme.accent_deep)
-        }
-        PillKind::Inactive => {
-            (theme.control_bg, theme.border_default, theme.text_secondary)
-        }
-        PillKind::Light => (
-            theme.surface_subtle,
-            theme.border_subtle,
-            theme.text_primary,
-        ),
-        PillKind::Dark => {
-            (theme.text_primary, theme.text_primary, theme.main_bg)
-        }
-    };
-
-    div()
-        .px(px(9.0))
-        .py(px(3.0))
-        .rounded_full()
-        .bg(bg)
-        .border_1()
-        .border_color(border)
-        .text_xs()
-        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-        .text_color(fg)
-        .child(text)
-}
-
-fn render_static_toasts(theme: &WiwitoolTheme) -> impl IntoElement {
+fn render_static_callouts(theme: &WiwitoolTheme) -> impl IntoElement {
     v_flex()
         .gap_2()
         .w(px(280.0))
-        .child(sub_label(theme, "TOAST VARIANTS"))
-        .child(toast_card(
-            theme.info_bg,
-            theme.accent_primary,
-            theme.text_primary,
-            "Info: 3 paintings queued for export",
-        ))
-        .child(toast_card(
-            theme.warning_bg,
-            theme.warning_solid,
-            theme.text_primary,
-            "Warning: Stereo disc won't attenuate",
-        ))
-        .child(toast_card(
-            theme.danger_bg,
-            theme.danger_solid,
-            theme.danger_text,
-            "Error: Invalid namespace character",
-        ))
-}
-
-fn toast_card(
-    bg: gpui_kit::Hsla,
-    border: gpui_kit::Hsla,
-    fg: gpui_kit::Hsla,
-    message: &'static str,
-) -> impl IntoElement {
-    div()
-        .w_full()
-        .px(px(12.0))
-        .py(px(9.0))
-        .rounded(px(8.0))
-        .bg(bg)
-        .border_1()
-        .border_color(border)
-        .text_xs()
-        .font_weight(gpui_kit::FontWeight::MEDIUM)
-        .text_color(fg)
-        .child(message)
-}
-
-fn render_dropdown_preview(theme: &WiwitoolTheme) -> impl IntoElement {
-    v_flex()
-        .gap_2()
-        .child(sub_label(theme, "DROPDOWN MENU (BUTTONLISTOPTIONS)"))
+        .child(sub_label(theme, "CALLOUT VARIANTS"))
         .child(
-            v_flex()
-                .w(px(210.0))
-                .p(px(4.0))
-                .gap(px(2.0))
-                .rounded(px(8.0))
-                .bg(theme.main_bg)
-                .border_1()
-                .border_color(theme.border_default)
-                .child(menu_row(
-                    theme.main_bg,
-                    theme.text_primary,
-                    "Select",
-                    IconName::Check,
-                ))
-                .child(
-                    div()
-                        .px(px(10.0))
-                        .pt(px(6.0))
-                        .pb(px(3.0))
-                        .text_xs()
-                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                        .text_color(theme.text_muted)
-                        .child("PAINTING OPTIONS"),
-                )
-                .child(menu_row(
-                    theme.accent_select,
-                    theme.accent_primary,
-                    "Duplicate",
-                    IconName::Copy,
-                ))
-                .child(menu_row(
-                    theme.main_bg,
-                    theme.danger_solid,
-                    "Delete",
-                    IconName::Trash,
-                )),
+            Callout::new("Info: 3 paintings queued for export")
+                .kind(CalloutKind::Info),
+        )
+        .child(
+            Callout::new("Warning: Stereo disc won't attenuate")
+                .kind(CalloutKind::Warning),
+        )
+        .child(
+            Callout::new("Error: Invalid namespace character")
+                .kind(CalloutKind::Error),
         )
 }
 
-fn menu_row(
-    bg: gpui_kit::Hsla,
-    fg: gpui_kit::Hsla,
-    label: &'static str,
-    icon: IconName,
-) -> impl IntoElement {
-    h_flex()
-        .w_full()
-        .px(px(10.0))
-        .py(px(7.0))
-        .rounded(px(6.0))
-        .bg(bg)
-        .items_center()
-        .justify_between()
-        .text_xs()
-        .font_weight(gpui_kit::FontWeight::MEDIUM)
-        .text_color(fg)
-        .child(label)
-        .child(Icon::new(icon).small().text_color(fg))
+fn render_menu_preview(theme: &WiwitoolTheme) -> impl IntoElement {
+    v_flex()
+        .gap_2()
+        .child(sub_label(theme, "ACTION MENU (BUTTONLISTOPTIONS)"))
+        .child(
+            ActionMenu::new()
+                .item("Select", IconName::Check, false, false, None)
+                .section("PAINTING OPTIONS")
+                .item("Duplicate", IconName::Copy, true, false, None)
+                .item("Delete", IconName::Trash, false, true, None),
+        )
 }
 
 fn sub_label(theme: &WiwitoolTheme, text: &'static str) -> impl IntoElement {
