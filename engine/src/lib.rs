@@ -7,6 +7,7 @@ pub mod history;
 pub mod image;
 pub mod log;
 pub mod pack;
+pub mod perlin;
 pub mod workspace;
 
 pub use colour::{Hsv, Rgba};
