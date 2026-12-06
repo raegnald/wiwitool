@@ -1,0 +1,301 @@
+//! Authoritative engine owning workspace state, undo/redo history, and logs.
+
+use crate::error::EngineError;
+use crate::history::History;
+use crate::image::Image;
+use crate::log::RingLog;
+use crate::workspace::Workspace;
+
+pub struct Engine {
+    workspace: Workspace,
+    history: History<Workspace>,
+    logs: RingLog,
+}
+
+pub struct BatchTx<'a> {
+    workspace: &'a mut Workspace,
+}
+
+impl Engine {
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            workspace: Workspace::new(name),
+            history: History::default(),
+            logs: RingLog::default(),
+        }
+    }
+
+    pub fn with_limits(
+        name: impl Into<String>,
+        max_undo_steps: usize,
+        max_log_entries: usize,
+    ) -> Self {
+        Self {
+            workspace: Workspace::new(name),
+            history: History::new(max_undo_steps),
+            logs: RingLog::new(max_log_entries),
+        }
+    }
+
+    pub fn workspace(&self) -> &Workspace {
+        &self.workspace
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
+
+    pub fn logs(&self) -> &RingLog {
+        &self.logs
+    }
+
+    pub fn logs_mut(&mut self) -> &mut RingLog {
+        &mut self.logs
+    }
+
+    pub fn undo(&mut self) -> bool {
+        self.history.commit_gesture(&self.workspace);
+
+        let current = self.workspace.clone();
+        let Some(previous) = self.history.undo(current) else {
+            return false;
+        };
+
+        self.workspace = previous;
+        true
+    }
+
+    pub fn redo(&mut self) -> bool {
+        self.history.commit_gesture(&self.workspace);
+
+        let current = self.workspace.clone();
+        let Some(next) = self.history.redo(current) else {
+            return false;
+        };
+
+        self.workspace = next;
+        true
+    }
+
+    pub fn begin_gesture(&mut self) {
+        self.history.begin_gesture(self.workspace.clone());
+    }
+
+    pub fn commit_gesture(&mut self) {
+        self.history.commit_gesture(&self.workspace);
+    }
+
+    pub fn cancel_gesture(&mut self) -> bool {
+        let Some(before) = self.history.cancel_gesture() else {
+            return false;
+        };
+
+        self.workspace = before;
+        true
+    }
+
+    pub fn batch<F, R>(&mut self, f: F) -> Result<R, EngineError>
+    where
+        F: FnOnce(&mut BatchTx<'_>) -> Result<R, EngineError>,
+    {
+        self.try_mutate(f)
+    }
+
+    pub fn set_workspace_name(&mut self, name: impl Into<String>) {
+        self.mutate(|tx| tx.set_workspace_name(name));
+    }
+
+    pub fn set_workspace_icon(
+        &mut self,
+        image: Image,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_workspace_icon(image))
+    }
+
+    pub fn reset_workspace_icon(&mut self) {
+        self.mutate(|tx| tx.reset_workspace_icon());
+    }
+
+    pub fn set_invisible_item_frames(&mut self, enabled: bool) {
+        self.mutate(|tx| tx.set_invisible_item_frames(enabled));
+    }
+
+    pub fn set_paintings_namespace(
+        &mut self,
+        ns: Option<&str>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_paintings_namespace(ns))
+    }
+
+    pub fn set_music_discs_namespace(
+        &mut self,
+        ns: Option<&str>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_music_discs_namespace(ns))
+    }
+
+    pub fn set_iif_namespace(
+        &mut self,
+        ns: Option<&str>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_iif_namespace(ns))
+    }
+
+    fn mutate<F>(&mut self, f: F)
+    where
+        F: FnOnce(&mut BatchTx<'_>),
+    {
+        let before = self.workspace.clone();
+        let mut tx = BatchTx {
+            workspace: &mut self.workspace,
+        };
+
+        f(&mut tx);
+
+        if self.workspace != before {
+            self.history.record(before);
+        }
+    }
+
+    fn try_mutate<F, R>(&mut self, f: F) -> Result<R, EngineError>
+    where
+        F: FnOnce(&mut BatchTx<'_>) -> Result<R, EngineError>,
+    {
+        let before = self.workspace.clone();
+        let mut tx = BatchTx {
+            workspace: &mut self.workspace,
+        };
+
+        match f(&mut tx) {
+            Ok(result) => {
+                if self.workspace != before {
+                    self.history.record(before);
+                }
+
+                Ok(result)
+            }
+            Err(err) => {
+                self.workspace = before;
+                Err(err)
+            }
+        }
+    }
+}
+
+impl BatchTx<'_> {
+    pub fn set_workspace_name(&mut self, name: impl Into<String>) {
+        self.workspace.set_name(name);
+    }
+
+    pub fn set_workspace_icon(
+        &mut self,
+        image: Image,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_icon(image)
+    }
+
+    pub fn reset_workspace_icon(&mut self) {
+        self.workspace.reset_icon();
+    }
+
+    pub fn set_invisible_item_frames(&mut self, enabled: bool) {
+        self.workspace.set_invisible_item_frames(enabled);
+    }
+
+    pub fn set_paintings_namespace(
+        &mut self,
+        ns: Option<&str>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_paintings_namespace(ns)
+    }
+
+    pub fn set_music_discs_namespace(
+        &mut self,
+        ns: Option<&str>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_music_discs_namespace(ns)
+    }
+
+    pub fn set_iif_namespace(
+        &mut self,
+        ns: Option<&str>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_iif_namespace(ns)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn direct_mutations_undo_and_redo() {
+        let mut engine = Engine::new("alpha");
+
+        engine.set_workspace_name("beta");
+        engine.set_invisible_item_frames(true);
+
+        assert_eq!(engine.workspace().name(), "beta");
+        assert!(engine.workspace().invisible_item_frames());
+
+        assert!(engine.undo());
+        assert!(!engine.workspace().invisible_item_frames());
+
+        assert!(engine.undo());
+        assert_eq!(engine.workspace().name(), "alpha");
+
+        assert!(engine.redo());
+        assert_eq!(engine.workspace().name(), "beta");
+    }
+
+    #[test]
+    fn batch_undoes_in_one_step_and_rolls_back_on_error() {
+        let mut engine = Engine::new("alpha");
+
+        engine
+            .batch(|tx| {
+                tx.set_workspace_name("beta");
+                tx.set_invisible_item_frames(true);
+                Ok(())
+            })
+            .unwrap();
+
+        assert!(engine.undo());
+        assert_eq!(engine.workspace().name(), "alpha");
+        assert!(!engine.workspace().invisible_item_frames());
+
+        let res = engine.batch(|tx| {
+            tx.set_workspace_name("broken");
+            tx.set_paintings_namespace(Some("bad/ns"))
+        });
+
+        assert!(res.is_err());
+        assert_eq!(engine.workspace().name(), "alpha");
+        assert!(!engine.can_undo());
+    }
+
+    #[test]
+    fn gesture_updates_live_and_undoes_or_cancels_cleanly() {
+        let mut engine = Engine::new("initial");
+
+        engine.begin_gesture();
+        engine.set_workspace_name("step1");
+        engine.set_workspace_name("step2");
+        assert_eq!(engine.workspace().name(), "step2");
+        engine.commit_gesture();
+
+        assert!(engine.undo());
+        assert_eq!(engine.workspace().name(), "initial");
+
+        engine.begin_gesture();
+        engine.set_workspace_name("aborted");
+        assert!(engine.cancel_gesture());
+        assert_eq!(engine.workspace().name(), "initial");
+        assert!(!engine.can_undo());
+    }
+}

@@ -1,6 +1,7 @@
 //! Wiwitool core engine crate.
 
 pub mod colour;
+pub mod engine;
 pub mod error;
 pub mod history;
 pub mod image;
@@ -9,6 +10,7 @@ pub mod pack;
 pub mod workspace;
 
 pub use colour::{Hsv, Rgba};
+pub use engine::{BatchTx, Engine};
 pub use error::EngineError;
 pub use history::History;
 pub use image::Image;
