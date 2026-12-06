@@ -4,7 +4,8 @@ use crate::error::EngineError;
 use crate::history::History;
 use crate::image::Image;
 use crate::log::RingLog;
-use crate::workspace::Workspace;
+use crate::paintings::{CropRect, FrameGenerator, PaintingRatio};
+use crate::workspace::{PaintingId, Workspace};
 
 pub struct Engine {
     workspace: Workspace,
@@ -145,6 +146,130 @@ impl Engine {
         self.try_mutate(|tx| tx.set_iif_namespace(ns))
     }
 
+    pub fn add_painting(&mut self, image: Image) -> PaintingId {
+        let before = self.workspace.clone();
+        let id = self.workspace.add_painting(image);
+
+        self.history.record(before);
+        id
+    }
+
+    pub fn remove_painting(
+        &mut self,
+        id: PaintingId,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.remove_painting(id))
+    }
+
+    pub fn duplicate_painting(
+        &mut self,
+        id: PaintingId,
+    ) -> Result<PaintingId, EngineError> {
+        self.try_mutate(|tx| tx.duplicate_painting(id))
+    }
+
+    pub fn set_painting_title(
+        &mut self,
+        id: PaintingId,
+        title: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_title(id, title))
+    }
+
+    pub fn set_painting_author(
+        &mut self,
+        id: PaintingId,
+        author: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_author(id, author))
+    }
+
+    pub fn set_painting_crop(
+        &mut self,
+        id: PaintingId,
+        crop: CropRect,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_crop(id, crop))
+    }
+
+    pub fn rotate_painting_cw(
+        &mut self,
+        id: PaintingId,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.rotate_painting_cw(id))
+    }
+
+    pub fn rotate_painting_ccw(
+        &mut self,
+        id: PaintingId,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.rotate_painting_ccw(id))
+    }
+
+    pub fn set_painting_brightness(
+        &mut self,
+        id: PaintingId,
+        brightness: i32,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_brightness(id, brightness))
+    }
+
+    pub fn set_painting_contrast(
+        &mut self,
+        id: PaintingId,
+        contrast: f32,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_contrast(id, contrast))
+    }
+
+    pub fn set_painting_pixels_per_block(
+        &mut self,
+        id: PaintingId,
+        ppb: u32,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_pixels_per_block(id, ppb))
+    }
+
+    pub fn add_painting_ratio(
+        &mut self,
+        id: PaintingId,
+        ratio: PaintingRatio,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.add_painting_ratio(id, ratio))
+    }
+
+    pub fn remove_painting_ratio(
+        &mut self,
+        id: PaintingId,
+        ratio: PaintingRatio,
+    ) -> Result<bool, EngineError> {
+        self.try_mutate(|tx| tx.remove_painting_ratio(id, ratio))
+    }
+
+    pub fn set_painting_frame(
+        &mut self,
+        id: PaintingId,
+        frame: FrameGenerator,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_frame(id, frame))
+    }
+
+    pub fn set_painting_placeable(
+        &mut self,
+        id: PaintingId,
+        placeable: bool,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_placeable(id, placeable))
+    }
+
+    pub fn set_painting_stonecutter_recipe(
+        &mut self,
+        id: PaintingId,
+        enabled: bool,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_painting_stonecutter_recipe(id, enabled))
+    }
+
     fn mutate<F>(&mut self, f: F)
     where
         F: FnOnce(&mut BatchTx<'_>),
@@ -226,6 +351,126 @@ impl BatchTx<'_> {
     ) -> Result<(), EngineError> {
         self.workspace.set_iif_namespace(ns)
     }
+
+    pub fn add_painting(&mut self, image: Image) -> PaintingId {
+        self.workspace.add_painting(image)
+    }
+
+    pub fn remove_painting(
+        &mut self,
+        id: PaintingId,
+    ) -> Result<(), EngineError> {
+        self.workspace.remove_painting(id)
+    }
+
+    pub fn duplicate_painting(
+        &mut self,
+        id: PaintingId,
+    ) -> Result<PaintingId, EngineError> {
+        self.workspace.duplicate_painting(id)
+    }
+
+    pub fn set_painting_title(
+        &mut self,
+        id: PaintingId,
+        title: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_title(id, title)
+    }
+
+    pub fn set_painting_author(
+        &mut self,
+        id: PaintingId,
+        author: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_author(id, author)
+    }
+
+    pub fn set_painting_crop(
+        &mut self,
+        id: PaintingId,
+        crop: CropRect,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_crop(id, crop)
+    }
+
+    pub fn rotate_painting_cw(
+        &mut self,
+        id: PaintingId,
+    ) -> Result<(), EngineError> {
+        self.workspace.rotate_painting_cw(id)
+    }
+
+    pub fn rotate_painting_ccw(
+        &mut self,
+        id: PaintingId,
+    ) -> Result<(), EngineError> {
+        self.workspace.rotate_painting_ccw(id)
+    }
+
+    pub fn set_painting_brightness(
+        &mut self,
+        id: PaintingId,
+        brightness: i32,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_brightness(id, brightness)
+    }
+
+    pub fn set_painting_contrast(
+        &mut self,
+        id: PaintingId,
+        contrast: f32,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_contrast(id, contrast)
+    }
+
+    pub fn set_painting_pixels_per_block(
+        &mut self,
+        id: PaintingId,
+        ppb: u32,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_pixels_per_block(id, ppb)
+    }
+
+    pub fn add_painting_ratio(
+        &mut self,
+        id: PaintingId,
+        ratio: PaintingRatio,
+    ) -> Result<(), EngineError> {
+        self.workspace.add_painting_ratio(id, ratio)
+    }
+
+    pub fn remove_painting_ratio(
+        &mut self,
+        id: PaintingId,
+        ratio: PaintingRatio,
+    ) -> Result<bool, EngineError> {
+        self.workspace.remove_painting_ratio(id, ratio)
+    }
+
+    pub fn set_painting_frame(
+        &mut self,
+        id: PaintingId,
+        frame: FrameGenerator,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_frame(id, frame)
+    }
+
+    pub fn set_painting_placeable(
+        &mut self,
+        id: PaintingId,
+        placeable: bool,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_placeable(id, placeable)
+    }
+
+    pub fn set_painting_stonecutter_recipe(
+        &mut self,
+        id: PaintingId,
+        enabled: bool,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_painting_stonecutter_recipe(id, enabled)
+    }
 }
 
 #[cfg(test)]
@@ -297,5 +542,47 @@ mod tests {
         assert!(engine.cancel_gesture());
         assert_eq!(engine.workspace().name(), "initial");
         assert!(!engine.can_undo());
+    }
+
+    #[test]
+    fn painting_edits_slider_gesture_and_batch_undo() {
+        let mut engine = Engine::new("art");
+        let a = engine.add_painting(Image::new(32, 32).unwrap());
+        let b = engine.add_painting(Image::new(32, 32).unwrap());
+
+        engine.begin_gesture();
+        engine.set_painting_brightness(a, 10).unwrap();
+        engine.set_painting_brightness(a, 25).unwrap();
+        assert_eq!(engine.workspace().painting(a).unwrap().brightness, 25);
+        engine.commit_gesture();
+
+        assert!(engine.undo());
+        assert_eq!(engine.workspace().painting(a).unwrap().brightness, 0);
+
+        let ratio = PaintingRatio::new(2, 2).unwrap();
+        engine
+            .batch(|tx| {
+                tx.add_painting_ratio(a, ratio)?;
+                tx.add_painting_ratio(b, ratio)
+            })
+            .unwrap();
+
+        assert!(engine.undo());
+        assert!(
+            !engine
+                .workspace()
+                .painting(a)
+                .unwrap()
+                .ratios
+                .contains(&ratio)
+        );
+        assert!(
+            !engine
+                .workspace()
+                .painting(b)
+                .unwrap()
+                .ratios
+                .contains(&ratio)
+        );
     }
 }
