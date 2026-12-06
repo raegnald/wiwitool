@@ -8,6 +8,7 @@ pub mod history;
 pub mod image;
 pub mod item_frames;
 pub mod log;
+pub mod music_discs;
 pub mod pack;
 pub mod paintings;
 pub mod perlin;
@@ -23,6 +24,7 @@ pub use history::History;
 pub use image::Image;
 pub use item_frames::InvisibleItemFramesPack;
 pub use log::{LogEntry, LogLevel, LogSink, LogSinkExt, RingLog};
+pub use music_discs::{MusicDisc, MusicDiscsPack, render_disc_item_image};
 pub use pack::{MinecraftId, Pack, PackContext, PackWriter};
 pub use paintings::{
     CropRect, FrameGenerator, Painting, PaintingRatio, PaintingsPack,
