@@ -4,13 +4,16 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = []
+default = ["native-vorbis"]
+native-vorbis = ["dep:vorbis_rs"]
 
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "flac", "ogg", "vorbis", "pcm"] }
 thiserror = "2"
+vorbis_rs = { version = "0.5", optional = true }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [lints.rust]

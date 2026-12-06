@@ -1,5 +1,6 @@
 //! Wiwitool core engine crate.
 
+pub mod audio;
 pub mod colour;
 pub mod engine;
 pub mod error;
@@ -12,6 +13,9 @@ pub mod paintings;
 pub mod perlin;
 pub mod workspace;
 
+#[cfg(feature = "native-vorbis")]
+pub use audio::VorbisEncoder;
+pub use audio::{AudioChannels, OggEncoder, PcmAudio};
 pub use colour::{Hsv, Rgba};
 pub use engine::{BatchTx, Engine};
 pub use error::EngineError;
