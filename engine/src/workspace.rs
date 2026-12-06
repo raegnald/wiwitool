@@ -110,6 +110,30 @@ impl Workspace {
         self.music_discs.iter().find(|d| d.id == id)
     }
 
+    pub(crate) fn next_painting_id(&self) -> u64 {
+        self.next_painting_id
+    }
+
+    pub(crate) fn next_disc_id(&self) -> u64 {
+        self.next_disc_id
+    }
+
+    pub(crate) fn from_parts(parts: WorkspaceParts) -> Self {
+        Self {
+            name: parts.name,
+            icon: parts.icon,
+            export_count: parts.export_count,
+            next_painting_id: parts.next_painting_id,
+            next_disc_id: parts.next_disc_id,
+            paintings: parts.paintings,
+            music_discs: parts.music_discs,
+            paintings_namespace: parts.paintings_namespace,
+            music_discs_namespace: parts.music_discs_namespace,
+            invisible_item_frames: parts.invisible_item_frames,
+            iif_namespace: parts.iif_namespace,
+        }
+    }
+
     pub fn set_name(&mut self, name: impl Into<String>) {
         self.name = name.into();
     }
@@ -506,6 +530,20 @@ fn normalize_cover(
     let squared = img.crop_aspect(1, 1)?;
     let resized = squared.scale_nearest(ICON_SIZE, ICON_SIZE)?;
     Ok(Some(Arc::new(resized)))
+}
+
+pub(crate) struct WorkspaceParts {
+    pub name: String,
+    pub icon: Option<Arc<Image>>,
+    pub export_count: u32,
+    pub next_painting_id: u64,
+    pub next_disc_id: u64,
+    pub paintings: Vec<Painting>,
+    pub music_discs: Vec<MusicDisc>,
+    pub paintings_namespace: Option<String>,
+    pub music_discs_namespace: Option<String>,
+    pub invisible_item_frames: bool,
+    pub iif_namespace: Option<String>,
 }
 
 fn sanitize_optional_namespace(

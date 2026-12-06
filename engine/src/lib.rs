@@ -12,6 +12,7 @@ pub mod music_discs;
 pub mod pack;
 pub mod paintings;
 pub mod perlin;
+pub mod save;
 pub mod workspace;
 
 #[cfg(feature = "native-vorbis")]
@@ -30,4 +31,5 @@ pub use paintings::{
     CropRect, FrameGenerator, Painting, PaintingRatio, PaintingsPack,
     render_cropped, render_frame, render_icon, render_painting,
 };
+pub use save::{SAVE_FORMAT_VERSION, load_wiwi, save_wiwi};
 pub use workspace::{DiscId, PaintingId, Workspace};
