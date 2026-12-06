@@ -1,6 +1,7 @@
 //! Wiwitool GPUI user interface and component showcase.
 
 mod app;
+mod components;
 mod shell;
 mod showcase;
 mod theme;
@@ -12,7 +13,7 @@ use gpui_kit::{
 
 use app::{WiwitoolApp, init_app_theme};
 
-actions!(wiwitool_ui, [Quit, CloseWindow]);
+actions!(wiwitool_ui, [Quit, CloseWindow, Undo, Redo]);
 
 /// Launches the Wiwitool UI window on desktop platforms.
 #[cfg(not(target_family = "wasm"))]
@@ -28,7 +29,7 @@ pub fn run_app() {
 pub fn start_ui(cx: &mut App) {
     gpui_kit::init(cx);
     init_app_theme(cx);
-    register_quit_shortcuts(cx);
+    register_shortcuts(cx);
 
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds(
@@ -45,11 +46,13 @@ pub fn start_ui(cx: &mut App) {
     cx.activate(true);
 }
 
-fn register_quit_shortcuts(cx: &mut App) {
+fn register_shortcuts(cx: &mut App) {
     #[cfg(target_os = "macos")]
     cx.bind_keys([
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-w", CloseWindow, None),
+        KeyBinding::new("cmd-z", Undo, None),
+        KeyBinding::new("cmd-shift-z", Redo, None),
     ]);
 
     #[cfg(not(target_os = "macos"))]
@@ -57,6 +60,9 @@ fn register_quit_shortcuts(cx: &mut App) {
         KeyBinding::new("ctrl-q", Quit, None),
         KeyBinding::new("ctrl-w", CloseWindow, None),
         KeyBinding::new("alt-f4", CloseWindow, None),
+        KeyBinding::new("ctrl-z", Undo, None),
+        KeyBinding::new("ctrl-shift-z", Redo, None),
+        KeyBinding::new("ctrl-y", Redo, None),
     ]);
 
     cx.on_action(|_: &Quit, cx| cx.quit());
@@ -75,7 +81,7 @@ fn register_quit_shortcuts(cx: &mut App) {
 pub fn wasm_main() {
     console_error_panic_hook::set_once();
     gpui_kit::web::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(gpui_kit::assets::AllAssets)
         .run(|cx| {
             start_ui(cx);
         });

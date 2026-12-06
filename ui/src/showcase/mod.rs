@@ -7,8 +7,8 @@ pub mod feedback;
 pub mod inputs;
 
 use gpui_kit::{
-    App, Entity, InteractiveElement as _, IntoElement, ParentElement, Styled,
-    Window,
+    App, AppContext as _, Entity, InteractiveElement as _, IntoElement,
+    ParentElement, Styled, Subscription, Window,
     component::{scroll::ScrollableElement as _, v_flex},
     div,
     prelude::FluentBuilder as _,
@@ -17,6 +17,7 @@ use gpui_kit::{
 
 use crate::{shell::ShowcaseSection, theme::WiwitoolTheme};
 
+use domain::DomainInspectorState;
 use inputs::InputsState;
 
 /// Interactive state for the entire component showcase page.
@@ -25,21 +26,28 @@ pub struct ShowcaseState {
     pub selected_card: usize,
     pub carousel_index: usize,
     pub selected_resolution: usize,
-    pub brightness_step: usize,
+    pub inspector: DomainInspectorState,
     pub frame_seed: u32,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl ShowcaseState {
-    /// Initializes all interactive showcase entity states.
-    pub fn new(window: &mut Window, cx: &mut App) -> Self {
-        Self {
+    /// Creates a reactive `Entity<ShowcaseState>` with active subscriptions.
+    pub fn new_entity(window: &mut Window, cx: &mut App) -> Entity<Self> {
+        let entity = cx.new(|cx| Self {
             inputs: InputsState::new(window, cx),
             selected_card: 0,
             carousel_index: 0,
             selected_resolution: 2,
-            brightness_step: 3,
+            inspector: DomainInspectorState::new(cx),
             frame_seed: 42,
-        }
+            _subscriptions: Vec::new(),
+        });
+        let subs = DomainInspectorState::subscribe(&entity, cx);
+        entity.update(cx, |state, _| {
+            state._subscriptions = subs;
+        });
+        entity
     }
 }
 

@@ -1,11 +1,12 @@
 //! Root application view connecting shell, theme switching, and showcase.
 
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, IntoElement, ParentElement, Render,
-    Styled, Window, component::v_flex,
+    App, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
+    ParentElement, Render, Styled, Window, component::v_flex,
 };
 
 use crate::{
+    Redo, Undo,
     shell::{
         ShellCallbacks, ShellProps, ShowcaseSection, render_shell,
         render_titlebar,
@@ -16,6 +17,7 @@ use crate::{
 
 /// Top-level Wiwitool UI view.
 pub struct WiwitoolApp {
+    focus_handle: FocusHandle,
     sidebar_open: bool,
     active_section: ShowcaseSection,
     tree_expanded: [bool; 4],
@@ -25,9 +27,12 @@ pub struct WiwitoolApp {
 impl WiwitoolApp {
     /// Creates a new `WiwitoolApp` with default Light theme and open sidebar.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let showcase = cx.new(|cx| ShowcaseState::new(window, cx));
+        let focus_handle = cx.focus_handle();
+        window.focus(&focus_handle, cx);
+        let showcase = ShowcaseState::new_entity(window, cx);
 
         Self {
+            focus_handle,
             sidebar_open: true,
             active_section: ShowcaseSection::All,
             tree_expanded: [true, false, false, false],
@@ -67,6 +72,22 @@ impl WiwitoolApp {
             cx.notify();
         }
     }
+
+    fn undo(&mut self, cx: &mut Context<Self>) {
+        self.showcase.update(cx, |s, cx| {
+            s.inspector.undo(cx);
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    fn redo(&mut self, cx: &mut Context<Self>) {
+        self.showcase.update(cx, |s, cx| {
+            s.inspector.redo(cx);
+            cx.notify();
+        });
+        cx.notify();
+    }
 }
 
 impl Render for WiwitoolApp {
@@ -105,6 +126,9 @@ impl Render for WiwitoolApp {
 
         v_flex()
             .size_full()
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
+            .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
             .bg(theme.canvas_bg)
             .child(render_titlebar(
                 &theme,
