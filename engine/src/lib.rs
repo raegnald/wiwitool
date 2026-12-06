@@ -8,6 +8,7 @@ pub mod image;
 pub mod item_frames;
 pub mod log;
 pub mod pack;
+pub mod paintings;
 pub mod perlin;
 pub mod workspace;
 
@@ -19,4 +20,8 @@ pub use image::Image;
 pub use item_frames::InvisibleItemFramesPack;
 pub use log::{LogEntry, LogLevel, LogSink, LogSinkExt, RingLog};
 pub use pack::{MinecraftId, Pack, PackContext, PackWriter};
+pub use paintings::{
+    CropRect, FrameGenerator, Painting, PaintingRatio, PaintingsPack,
+    render_cropped, render_frame, render_icon, render_painting,
+};
 pub use workspace::{DiscId, PaintingId, Workspace};

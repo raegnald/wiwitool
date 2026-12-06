@@ -2,8 +2,16 @@
 
 use thiserror::Error;
 
+use crate::workspace::{DiscId, PaintingId};
+
 #[derive(Debug, Error)]
 pub enum EngineError {
+    #[error("painting not found: {0}")]
+    PaintingNotFound(PaintingId),
+
+    #[error("music disc not found: {0}")]
+    DiscNotFound(DiscId),
+
     #[error("invalid dimensions: {width}x{height}")]
     InvalidDimensions { width: u32, height: u32 },
 
