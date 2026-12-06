@@ -1,11 +1,12 @@
 //! Authoritative engine owning workspace state, undo/redo history, and logs.
 
+use crate::audio::{AudioChannels, OggEncoder, PcmAudio};
 use crate::error::EngineError;
 use crate::history::History;
 use crate::image::Image;
 use crate::log::RingLog;
 use crate::paintings::{CropRect, FrameGenerator, PaintingRatio};
-use crate::workspace::{PaintingId, Workspace};
+use crate::workspace::{DiscId, PaintingId, Workspace};
 
 pub struct Engine {
     workspace: Workspace,
@@ -270,6 +271,116 @@ impl Engine {
         self.try_mutate(|tx| tx.set_painting_stonecutter_recipe(id, enabled))
     }
 
+    pub fn add_music_disc(&mut self) -> DiscId {
+        let before = self.workspace.clone();
+        let id = self.workspace.add_music_disc();
+
+        self.history.record(before);
+        id
+    }
+
+    pub fn remove_music_disc(&mut self, id: DiscId) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.remove_music_disc(id))
+    }
+
+    pub fn set_disc_title(
+        &mut self,
+        id: DiscId,
+        title: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_title(id, title))
+    }
+
+    pub fn set_disc_artist(
+        &mut self,
+        id: DiscId,
+        artist: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_artist(id, artist))
+    }
+
+    pub fn set_disc_comparator_output(
+        &mut self,
+        id: DiscId,
+        output: u8,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_comparator_output(id, output))
+    }
+
+    pub fn set_disc_cover(
+        &mut self,
+        id: DiscId,
+        image: Option<Image>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_cover(id, image))
+    }
+
+    pub fn set_disc_original_cover(
+        &mut self,
+        id: DiscId,
+        image: Option<Image>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_original_cover(id, image))
+    }
+
+    pub fn restore_disc_original_cover(
+        &mut self,
+        id: DiscId,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.restore_disc_original_cover(id))
+    }
+
+    pub fn set_disc_pcm_audio(
+        &mut self,
+        id: DiscId,
+        pcm: &PcmAudio,
+        encoder: &dyn OggEncoder,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_pcm_audio(id, pcm, encoder))
+    }
+
+    pub fn set_disc_audio_bytes(
+        &mut self,
+        id: DiscId,
+        bytes: &[u8],
+        encoder: &dyn OggEncoder,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_audio_bytes(id, bytes, encoder))
+    }
+
+    pub fn set_disc_trim(
+        &mut self,
+        id: DiscId,
+        start_sec: Option<f32>,
+        end_sec: Option<f32>,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_trim(id, start_sec, end_sec))
+    }
+
+    pub fn set_disc_silence_gap(
+        &mut self,
+        id: DiscId,
+        seconds: f32,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_silence_gap(id, seconds))
+    }
+
+    pub fn set_disc_channels(
+        &mut self,
+        id: DiscId,
+        channels: AudioChannels,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_channels(id, channels))
+    }
+
+    pub fn set_disc_stonecutter_recipe(
+        &mut self,
+        id: DiscId,
+        enabled: bool,
+    ) -> Result<(), EngineError> {
+        self.try_mutate(|tx| tx.set_disc_stonecutter_recipe(id, enabled))
+    }
+
     fn mutate<F>(&mut self, f: F)
     where
         F: FnOnce(&mut BatchTx<'_>),
@@ -471,6 +582,112 @@ impl BatchTx<'_> {
     ) -> Result<(), EngineError> {
         self.workspace.set_painting_stonecutter_recipe(id, enabled)
     }
+
+    pub fn add_music_disc(&mut self) -> DiscId {
+        self.workspace.add_music_disc()
+    }
+
+    pub fn remove_music_disc(&mut self, id: DiscId) -> Result<(), EngineError> {
+        self.workspace.remove_music_disc(id)
+    }
+
+    pub fn set_disc_title(
+        &mut self,
+        id: DiscId,
+        title: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_title(id, title)
+    }
+
+    pub fn set_disc_artist(
+        &mut self,
+        id: DiscId,
+        artist: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_artist(id, artist)
+    }
+
+    pub fn set_disc_comparator_output(
+        &mut self,
+        id: DiscId,
+        output: u8,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_comparator_output(id, output)
+    }
+
+    pub fn set_disc_cover(
+        &mut self,
+        id: DiscId,
+        image: Option<Image>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_cover(id, image)
+    }
+
+    pub fn set_disc_original_cover(
+        &mut self,
+        id: DiscId,
+        image: Option<Image>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_original_cover(id, image)
+    }
+
+    pub fn restore_disc_original_cover(
+        &mut self,
+        id: DiscId,
+    ) -> Result<(), EngineError> {
+        self.workspace.restore_disc_original_cover(id)
+    }
+
+    pub fn set_disc_pcm_audio(
+        &mut self,
+        id: DiscId,
+        pcm: &PcmAudio,
+        encoder: &dyn OggEncoder,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_pcm_audio(id, pcm, encoder)
+    }
+
+    pub fn set_disc_audio_bytes(
+        &mut self,
+        id: DiscId,
+        bytes: &[u8],
+        encoder: &dyn OggEncoder,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_audio_bytes(id, bytes, encoder)
+    }
+
+    pub fn set_disc_trim(
+        &mut self,
+        id: DiscId,
+        start_sec: Option<f32>,
+        end_sec: Option<f32>,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_trim(id, start_sec, end_sec)
+    }
+
+    pub fn set_disc_silence_gap(
+        &mut self,
+        id: DiscId,
+        seconds: f32,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_silence_gap(id, seconds)
+    }
+
+    pub fn set_disc_channels(
+        &mut self,
+        id: DiscId,
+        channels: AudioChannels,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_channels(id, channels)
+    }
+
+    pub fn set_disc_stonecutter_recipe(
+        &mut self,
+        id: DiscId,
+        enabled: bool,
+    ) -> Result<(), EngineError> {
+        self.workspace.set_disc_stonecutter_recipe(id, enabled)
+    }
 }
 
 #[cfg(test)]
@@ -583,6 +800,36 @@ mod tests {
                 .unwrap()
                 .ratios
                 .contains(&ratio)
+        );
+    }
+
+    #[test]
+    fn music_disc_bulk_channels_and_validation_work_with_undo() {
+        let mut engine = Engine::new("music");
+        let d0 = engine.add_music_disc();
+        let d1 = engine.add_music_disc();
+
+        engine
+            .batch(|tx| {
+                tx.set_disc_channels(d0, AudioChannels::Stereo)?;
+                tx.set_disc_channels(d1, AudioChannels::Stereo)
+            })
+            .unwrap();
+
+        assert_eq!(
+            engine.workspace().music_disc(d0).unwrap().channels,
+            AudioChannels::Stereo
+        );
+        assert!(engine.undo());
+        assert_eq!(
+            engine.workspace().music_disc(d0).unwrap().channels,
+            AudioChannels::Mono
+        );
+
+        assert!(engine.set_disc_comparator_output(d0, 20).is_err());
+        assert_eq!(
+            engine.workspace().music_disc(d0).unwrap().comparator_output,
+            15
         );
     }
 }

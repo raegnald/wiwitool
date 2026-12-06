@@ -3,8 +3,10 @@
 use std::fmt;
 use std::sync::Arc;
 
+use crate::audio::{AudioChannels, OggEncoder, PcmAudio, decode_audio_bytes};
 use crate::error::EngineError;
 use crate::image::Image;
+use crate::music_discs::MusicDisc;
 use crate::pack::MinecraftId;
 use crate::paintings::{CropRect, FrameGenerator, Painting, PaintingRatio};
 
@@ -36,6 +38,7 @@ pub struct Workspace {
     next_painting_id: u64,
     next_disc_id: u64,
     paintings: Vec<Painting>,
+    music_discs: Vec<MusicDisc>,
     paintings_namespace: Option<String>,
     music_discs_namespace: Option<String>,
     invisible_item_frames: bool,
@@ -51,6 +54,7 @@ impl Workspace {
             next_painting_id: 0,
             next_disc_id: 0,
             paintings: Vec::new(),
+            music_discs: Vec::new(),
             paintings_namespace: None,
             music_discs_namespace: None,
             invisible_item_frames: false,
@@ -96,6 +100,14 @@ impl Workspace {
 
     pub fn painting(&self, id: PaintingId) -> Option<&Painting> {
         self.paintings.iter().find(|p| p.id == id)
+    }
+
+    pub fn music_discs(&self) -> &[MusicDisc] {
+        &self.music_discs
+    }
+
+    pub fn music_disc(&self, id: DiscId) -> Option<&MusicDisc> {
+        self.music_discs.iter().find(|d| d.id == id)
     }
 
     pub fn set_name(&mut self, name: impl Into<String>) {
@@ -323,6 +335,177 @@ impl Workspace {
             .find(|p| p.id == id)
             .ok_or(EngineError::PaintingNotFound(id))
     }
+
+    pub fn add_music_disc(&mut self) -> DiscId {
+        let id = DiscId(self.next_disc_id);
+        self.next_disc_id += 1;
+
+        self.music_discs.push(MusicDisc::new(id));
+        id
+    }
+
+    pub fn remove_music_disc(&mut self, id: DiscId) -> Result<(), EngineError> {
+        let Some(pos) = self.music_discs.iter().position(|d| d.id == id) else {
+            return Err(EngineError::DiscNotFound(id));
+        };
+
+        self.music_discs.remove(pos);
+        Ok(())
+    }
+
+    pub fn set_disc_title(
+        &mut self,
+        id: DiscId,
+        title: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.disc_mut(id)?.title = title.into();
+        Ok(())
+    }
+
+    pub fn set_disc_artist(
+        &mut self,
+        id: DiscId,
+        artist: impl Into<String>,
+    ) -> Result<(), EngineError> {
+        self.disc_mut(id)?.artist = artist.into();
+        Ok(())
+    }
+
+    pub fn set_disc_comparator_output(
+        &mut self,
+        id: DiscId,
+        output: u8,
+    ) -> Result<(), EngineError> {
+        if !(1..=15).contains(&output) {
+            return Err(EngineError::InvalidComparatorOutput(output));
+        }
+
+        self.disc_mut(id)?.comparator_output = output;
+        Ok(())
+    }
+
+    pub fn set_disc_cover(
+        &mut self,
+        id: DiscId,
+        image: Option<Image>,
+    ) -> Result<(), EngineError> {
+        let normalized = normalize_cover(image)?;
+        let disc = self.disc_mut(id)?;
+
+        disc.cover = normalized;
+        disc.cover_modified = true;
+        Ok(())
+    }
+
+    pub fn set_disc_original_cover(
+        &mut self,
+        id: DiscId,
+        image: Option<Image>,
+    ) -> Result<(), EngineError> {
+        let normalized = normalize_cover(image)?;
+        let disc = self.disc_mut(id)?;
+
+        disc.original_cover = normalized.clone();
+        disc.cover = normalized;
+        disc.cover_modified = false;
+        Ok(())
+    }
+
+    pub fn restore_disc_original_cover(
+        &mut self,
+        id: DiscId,
+    ) -> Result<(), EngineError> {
+        let disc = self.disc_mut(id)?;
+        disc.cover = disc.original_cover.clone();
+        disc.cover_modified = false;
+        Ok(())
+    }
+
+    pub fn set_disc_pcm_audio(
+        &mut self,
+        id: DiscId,
+        pcm: &PcmAudio,
+        encoder: &dyn OggEncoder,
+    ) -> Result<(), EngineError> {
+        let disc = self.disc_mut(id)?;
+        let ogg = encoder.encode(pcm, disc.channels)?;
+        let waveform = pcm.compute_waveform(100);
+
+        disc.ogg_data = Arc::from(ogg);
+        disc.encoded_channels = disc.channels;
+        disc.waveform = Arc::from(waveform);
+        disc.sample_rate = pcm.sample_rate;
+        disc.duration_seconds = pcm.duration_seconds();
+        Ok(())
+    }
+
+    pub fn set_disc_audio_bytes(
+        &mut self,
+        id: DiscId,
+        bytes: &[u8],
+        encoder: &dyn OggEncoder,
+    ) -> Result<(), EngineError> {
+        let pcm = decode_audio_bytes(bytes)?;
+        self.set_disc_pcm_audio(id, &pcm, encoder)
+    }
+
+    pub fn set_disc_trim(
+        &mut self,
+        id: DiscId,
+        start_sec: Option<f32>,
+        end_sec: Option<f32>,
+    ) -> Result<(), EngineError> {
+        let disc = self.disc_mut(id)?;
+        disc.trim_start = start_sec;
+        disc.trim_end = end_sec;
+        Ok(())
+    }
+
+    pub fn set_disc_silence_gap(
+        &mut self,
+        id: DiscId,
+        seconds: f32,
+    ) -> Result<(), EngineError> {
+        self.disc_mut(id)?.silence_gap = seconds.max(0.0);
+        Ok(())
+    }
+
+    pub fn set_disc_channels(
+        &mut self,
+        id: DiscId,
+        channels: AudioChannels,
+    ) -> Result<(), EngineError> {
+        self.disc_mut(id)?.channels = channels;
+        Ok(())
+    }
+
+    pub fn set_disc_stonecutter_recipe(
+        &mut self,
+        id: DiscId,
+        enabled: bool,
+    ) -> Result<(), EngineError> {
+        self.disc_mut(id)?.stonecutter_recipe = enabled;
+        Ok(())
+    }
+
+    fn disc_mut(&mut self, id: DiscId) -> Result<&mut MusicDisc, EngineError> {
+        self.music_discs
+            .iter_mut()
+            .find(|d| d.id == id)
+            .ok_or(EngineError::DiscNotFound(id))
+    }
+}
+
+fn normalize_cover(
+    image: Option<Image>,
+) -> Result<Option<Arc<Image>>, EngineError> {
+    let Some(img) = image else {
+        return Ok(None);
+    };
+
+    let squared = img.crop_aspect(1, 1)?;
+    let resized = squared.scale_nearest(ICON_SIZE, ICON_SIZE)?;
+    Ok(Some(Arc::new(resized)))
 }
 
 fn sanitize_optional_namespace(
