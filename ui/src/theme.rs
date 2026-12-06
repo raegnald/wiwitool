@@ -1,7 +1,7 @@
 //! Configurable runtime-switchable theme system for Wiwitool UI.
 
 use gpui_kit::{
-    App, Global, Hsla, Pixels, Window,
+    Anchor, App, Global, Hsla, Pixels, Window,
     component::{Theme, ThemeMode},
     px, rgb,
 };
@@ -156,49 +156,65 @@ pub fn apply_theme(id: ThemeId, window: Option<&mut Window>, cx: &mut App) {
     Theme::change(id.mode(), window, cx);
 
     let kit_theme = Theme::global_mut(cx);
-    kit_theme.colors.background = wwt.main_bg;
-    kit_theme.colors.foreground = wwt.text_primary;
-    kit_theme.colors.border = wwt.border_default;
-    kit_theme.colors.input = wwt.border_default;
-    kit_theme.colors.ring = wwt.accent_primary;
-    kit_theme.colors.primary = wwt.accent_primary;
-    kit_theme.colors.primary_hover = wwt.accent_hover;
-    kit_theme.colors.primary_active = wwt.accent_deep;
-    kit_theme.colors.primary_foreground = hex(0xFFFFFF);
-    kit_theme.colors.button_primary = wwt.accent_primary;
-    kit_theme.colors.button_primary_hover = wwt.accent_hover;
-    kit_theme.colors.button_primary_active = wwt.accent_deep;
-    kit_theme.colors.button_primary_foreground = hex(0xFFFFFF);
-    kit_theme.colors.secondary = wwt.control_bg;
-    kit_theme.colors.secondary_hover = wwt.surface_subtle;
-    kit_theme.colors.secondary_foreground = wwt.text_primary;
-    kit_theme.colors.button_secondary = wwt.control_bg;
-    kit_theme.colors.button_secondary_hover = wwt.surface_subtle;
-    kit_theme.colors.button_secondary_foreground = wwt.text_primary;
-    kit_theme.colors.danger = wwt.danger_solid;
-    kit_theme.colors.danger_foreground = hex(0xFFFFFF);
-    kit_theme.colors.button_danger = wwt.danger_solid;
-    kit_theme.colors.button_danger_foreground = hex(0xFFFFFF);
-    kit_theme.colors.warning = wwt.warning_solid;
-    kit_theme.colors.accent = wwt.accent_select;
-    kit_theme.colors.accent_foreground = wwt.text_primary;
-    kit_theme.colors.muted = wwt.surface_subtle;
-    kit_theme.colors.muted_foreground = wwt.text_muted;
-    kit_theme.colors.sidebar = wwt.sidebar_bg;
-    kit_theme.colors.sidebar_border = wwt.panel_border;
-    kit_theme.colors.sidebar_foreground = wwt.text_primary;
-    kit_theme.colors.title_bar = wwt.canvas_bg;
-    kit_theme.colors.title_bar_border = wwt.canvas_bg;
-    kit_theme.colors.slider_bar = wwt.accent_primary;
-    kit_theme.colors.slider_thumb = hex(0xFFFFFF);
-    kit_theme.colors.switch = wwt.accent_primary;
-    kit_theme.colors.popover = wwt.main_bg;
-    kit_theme.colors.popover_foreground = wwt.text_primary;
-    kit_theme.radius = px(8.0);
-    kit_theme.radius_lg = px(12.0);
+    sync_kit_colors(kit_theme, &wwt);
+    sync_kit_layout(kit_theme);
 
     cx.set_global(wwt);
     cx.refresh_windows();
+}
+
+fn sync_kit_colors(kit: &mut Theme, wwt: &WiwitoolTheme) {
+    kit.colors.background = wwt.main_bg;
+    kit.colors.foreground = wwt.text_primary;
+    kit.colors.border = wwt.border_default;
+    kit.colors.input = wwt.border_default;
+    kit.colors.ring = wwt.accent_primary;
+    kit.colors.primary = wwt.accent_primary;
+    kit.colors.primary_hover = wwt.accent_hover;
+    kit.colors.primary_active = wwt.accent_deep;
+    kit.colors.primary_foreground = hex(0xFFFFFF);
+    kit.colors.button_primary = wwt.accent_primary;
+    kit.colors.button_primary_hover = wwt.accent_hover;
+    kit.colors.button_primary_active = wwt.accent_deep;
+    kit.colors.button_primary_foreground = hex(0xFFFFFF);
+    kit.colors.secondary = wwt.control_bg;
+    kit.colors.secondary_hover = wwt.surface_subtle;
+    kit.colors.secondary_foreground = wwt.text_primary;
+    kit.colors.button_secondary = wwt.control_bg;
+    kit.colors.button_secondary_hover = wwt.surface_subtle;
+    kit.colors.button_secondary_foreground = wwt.text_primary;
+    kit.colors.danger = wwt.danger_solid;
+    kit.colors.danger_foreground = hex(0xFFFFFF);
+    kit.colors.button_danger = wwt.danger_solid;
+    kit.colors.button_danger_foreground = hex(0xFFFFFF);
+    kit.colors.info = wwt.accent_primary;
+    kit.colors.info_foreground = hex(0xFFFFFF);
+    kit.colors.warning = wwt.warning_solid;
+    kit.colors.warning_foreground = hex(0xFFFFFF);
+    kit.colors.accent = wwt.accent_select;
+    kit.colors.accent_foreground = wwt.text_primary;
+    kit.colors.muted = wwt.surface_subtle;
+    kit.colors.muted_foreground = wwt.text_muted;
+    kit.colors.list = wwt.main_bg;
+    kit.colors.list_hover = wwt.surface_subtle;
+    kit.colors.list_active = wwt.accent_select;
+    kit.colors.list_active_border = wwt.accent_primary;
+    kit.colors.sidebar = wwt.sidebar_bg;
+    kit.colors.sidebar_border = wwt.panel_border;
+    kit.colors.sidebar_foreground = wwt.text_primary;
+    kit.colors.title_bar = wwt.canvas_bg;
+    kit.colors.title_bar_border = wwt.canvas_bg;
+    kit.colors.slider_bar = wwt.accent_primary;
+    kit.colors.slider_thumb = hex(0xFFFFFF);
+    kit.colors.switch = wwt.accent_primary;
+    kit.colors.popover = wwt.main_bg;
+    kit.colors.popover_foreground = wwt.text_primary;
+}
+
+fn sync_kit_layout(kit: &mut Theme) {
+    kit.radius = px(8.0);
+    kit.radius_lg = px(12.0);
+    kit.notification.placement = Anchor::BottomRight;
 }
 
 /// Converts a 24-bit RGB hex literal (`0xRRGGBB`) into `Hsla`.
