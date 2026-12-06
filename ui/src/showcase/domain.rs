@@ -3,10 +3,17 @@
 use std::sync::Arc;
 
 use gpui_kit::{
-    App, AppContext as _, Entity, Image, ImageFormat, IntoElement,
-    ParentElement, Styled, Subscription,
+    App, AppContext as _, Entity, Hsla, Image, ImageFormat, InteractiveElement,
+    IntoElement, ParentElement, StatefulInteractiveElement as _, Styled,
+    Subscription, Window,
     assets::IconName,
-    component::{Size, h_flex, v_flex},
+    component::{
+        Sizable as _, Size,
+        color_picker::{ColorPicker, ColorPickerState},
+        h_flex,
+        select::{Select, SelectState},
+        v_flex,
+    },
     div, img, px, rgb,
 };
 use wiwitool_engine::Image as EngineImage;
@@ -54,6 +61,8 @@ pub struct DomainInspectorState {
     pub brightness_ramp: Entity<ImageRampState>,
     pub contrast_ramp: Entity<ImageRampState>,
     pub pixelation_slider: Entity<RangeSliderState>,
+    pub frame_select: Entity<SelectState<Vec<&'static str>>>,
+    pub frame_color: Entity<ColorPickerState>,
     pub live_preview: Option<Arc<Image>>,
     undo_stack: Vec<ImageSnapshot>,
     redo_stack: Vec<ImageSnapshot>,
@@ -63,7 +72,7 @@ pub struct DomainInspectorState {
 
 impl DomainInspectorState {
     /// Initializes reactive ramp/slider entities and decodes `Allium.JPG`.
-    pub fn new(cx: &mut App) -> Self {
+    pub fn new(window: &mut Window, cx: &mut App) -> Self {
         let cropped = EngineImage::from_bytes(ALLIUM_JPG)
             .ok()
             .and_then(|im| im.crop_aspect(1, 1).ok());
@@ -104,12 +113,16 @@ impl DomainInspectorState {
             })
         });
 
+        let (frame_select, frame_color) = init_frame_controls(window, cx);
+
         let mut state = Self {
             base_preview,
             base_thumb,
             brightness_ramp,
             contrast_ramp,
             pixelation_slider,
+            frame_select,
+            frame_color,
             live_preview: None,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -275,6 +288,30 @@ impl DomainInspectorState {
     }
 }
 
+fn init_frame_controls(
+    window: &mut Window,
+    cx: &mut App,
+) -> (
+    Entity<SelectState<Vec<&'static str>>>,
+    Entity<ColorPickerState>,
+) {
+    let presets = vec![
+        "Procedural oak frame",
+        "Procedural dark oak",
+        "Procedural spruce",
+        "Procedural birch",
+        "Borderless (no frame)",
+    ];
+    let select = cx.new(|cx| {
+        SelectState::new(presets, Some(Default::default()), window, cx)
+    });
+    let color = cx.new(|cx| {
+        ColorPickerState::new(window, cx)
+            .default_value(Hsla::from(rgb(0x8B5A2B)))
+    });
+    (select, color)
+}
+
 fn encode_thumb(
     base: &EngineImage,
     contrast: f32,
@@ -327,8 +364,11 @@ pub fn render(
             .child(render_inspector_and_preview(theme, state_entity, cx))
             .child(render_frame_inspector(
                 theme,
+                &state.inspector.frame_select,
+                &state.inspector.frame_color,
                 frame_seed,
                 state_entity.clone(),
+                cx,
             ))
             .child(render_waveform_and_bulk(theme)),
     )
@@ -456,8 +496,11 @@ fn render_resolution_selector(
 
 fn render_frame_inspector(
     theme: &WiwitoolTheme,
+    frame_select: &Entity<SelectState<Vec<&'static str>>>,
+    frame_color: &Entity<ColorPickerState>,
     seed: u32,
     state_entity: Entity<ShowcaseState>,
+    cx: &App,
 ) -> impl IntoElement {
     let seed_label = format!("Seed #{seed}");
 
@@ -470,12 +513,12 @@ fn render_frame_inspector(
         .border_1()
         .border_color(theme.border_subtle)
         .child(domain_label(theme, "FRAME INSPECTOR"))
-        .child(frame_preset_select(theme))
+        .child(Select::new(frame_select))
         .child(
             h_flex()
                 .gap_2()
                 .items_center()
-                .child(colour_swatch_pill(theme))
+                .child(colour_picker_pill(theme, frame_color, cx))
                 .child(
                     WiwitoolButton::new("reroll-seed-btn")
                         .variant(WiwitoolButtonVariant::Secondary)
@@ -495,48 +538,50 @@ fn render_frame_inspector(
         )
 }
 
-fn frame_preset_select(theme: &WiwitoolTheme) -> impl IntoElement {
-    h_flex()
-        .w_full()
-        .px(px(10.0))
-        .py(px(7.0))
-        .rounded(px(8.0))
-        .bg(theme.main_bg)
-        .border_1()
-        .border_color(theme.border_default)
-        .items_center()
-        .justify_between()
-        .text_xs()
-        .font_weight(gpui_kit::FontWeight::MEDIUM)
-        .text_color(theme.text_primary)
-        .child("Procedural oak frame")
-        .child("▾")
-}
+fn colour_picker_pill(
+    theme: &WiwitoolTheme,
+    frame_color: &Entity<ColorPickerState>,
+    cx: &App,
+) -> impl IntoElement {
+    let hex_label = frame_color
+        .read(cx)
+        .value()
+        .map(|c| {
+            let rgba = c.to_rgb();
+            format!(
+                "#{:02X}{:02X}{:02X}",
+                (rgba.r * 255.0).round() as u8,
+                (rgba.g * 255.0).round() as u8,
+                (rgba.b * 255.0).round() as u8,
+            )
+        })
+        .unwrap_or_else(|| "None".to_owned());
 
-fn colour_swatch_pill(theme: &WiwitoolTheme) -> impl IntoElement {
+    let click_color = frame_color.clone();
+
     h_flex()
+        .id("frame-color-pill")
         .gap_2()
         .px(px(10.0))
-        .py(px(6.0))
+        .py(px(5.0))
         .rounded(px(8.0))
         .bg(theme.main_bg)
         .border_1()
         .border_color(theme.border_default)
         .items_center()
+        .cursor_pointer()
+        .on_click(move |_, _, cx| {
+            click_color.update(cx, |s, cx| s.set_open(!s.is_open(), cx));
+        })
         .child(
             div()
+                .w(px(62.0))
                 .text_xs()
+                .font_family("Menlo")
                 .text_color(theme.text_primary)
-                .child("Colour"),
+                .child(hex_label),
         )
-        .child(
-            div()
-                .size(px(14.0))
-                .rounded_full()
-                .bg(rgb(0x8B5A2B))
-                .border_1()
-                .border_color(theme.border_default),
-        )
+        .child(ColorPicker::new(frame_color).xsmall())
 }
 
 fn render_waveform_and_bulk(theme: &WiwitoolTheme) -> impl IntoElement {

@@ -38,7 +38,7 @@ impl ShowcaseState {
             selected_card: 0,
             carousel_index: 0,
             selected_resolution: 2,
-            inspector: DomainInspectorState::new(cx),
+            inspector: DomainInspectorState::new(window, cx),
             frame_seed: 42,
             _subscriptions: Vec::new(),
         });
